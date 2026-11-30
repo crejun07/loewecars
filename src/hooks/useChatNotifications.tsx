@@ -93,6 +93,7 @@ export function ChatNotificationsProvider({ children }: { children: ReactNode })
     [pushBubble],
   );
 
+  const unreadTotalRef = useRef(0);
   const triggerTestNotification = useCallback(() => {
     const durationMs = Math.max(2, getNotifPrefs().durationSec) * 1000;
     pushBubble({
@@ -103,11 +104,11 @@ export function ChatNotificationsProvider({ children }: { children: ReactNode })
       body: "Mensaje de prueba: así verán los comerciales los avisos en esquina.",
       durationMs,
     });
-    if (unreadTotal === 0) {
+    if (unreadTotalRef.current === 0) {
       setAppUnreadBadge(1);
       window.setTimeout(() => setAppUnreadBadge(0), durationMs);
     }
-  }, [pushBubble, unreadTotal]);
+  }, [pushBubble]);
 
   // Auto-dismiss bubbles only while the tab is visible so messages received
   // while the user is in another tab stay on screen until they switch back.
@@ -245,6 +246,7 @@ export function ChatNotificationsProvider({ children }: { children: ReactNode })
   }, [user]);
 
   const unreadTotal = Object.values(unreadByConv).reduce((a, b) => a + b, 0);
+  unreadTotalRef.current = unreadTotal;
 
   useEffect(() => {
     setAppUnreadBadge(unreadTotal + emailUnreadCount);
