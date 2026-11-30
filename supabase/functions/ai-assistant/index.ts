@@ -12,8 +12,8 @@ const json = (body: unknown, status = 200) =>
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
 
-const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
-const DEFAULT_MODEL = "claude-sonnet-5-5";
+const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
+const DEFAULT_MODEL = "gemini-2.5-flash";
 
 type Msg = { role: "user" | "assistant"; content: string };
 
@@ -159,16 +159,16 @@ Deno.serve(async (req) => {
       .slice(-20);
     if (messages.length === 0) return json({ error: "No messages" }, 400);
 
-    const API_KEY = Deno.env.get("ANTHROPIC_API_KEY");
+    const API_KEY = Deno.env.get("GEMINI_API_KEY");
     if (!API_KEY) {
       // Not activated yet — respond gracefully so the UI works end to end.
       return json({
         configured: false,
         reply:
-          "El asistente de IA todavía no está activado. Para encenderlo, añade la clave `ANTHROPIC_API_KEY` en los secretos de Supabase (Edge Functions). Una vez añadida, podré consultar tu stock, redactar mensajes y sugerir precios.",
+          "El asistente de IA todavía no está activado. Para encenderlo, añade la clave `GEMINI_API_KEY` en los secretos de Cloud / Supabase (Edge Functions). Una vez añadida, podré consultar tu stock, redactar mensajes y sugerir precios.",
       });
     }
-    const MODEL = Deno.env.get("ANTHROPIC_MODEL") || DEFAULT_MODEL;
+    const MODEL = Deno.env.get("GEMINI_MODEL") || DEFAULT_MODEL;
 
     const snapshot = await buildSnapshot(db);
     const system = [
@@ -179,18 +179,19 @@ Deno.serve(async (req) => {
       .filter(Boolean)
       .join("\n\n");
 
-    const aiRes = await fetch(ANTHROPIC_URL, {
+    const aiRes = await fetch(`${GEMINI_BASE}/${encodeURIComponent(MODEL)}:generateContent`, {
       method: "POST",
       headers: {
-        "x-api-key": API_KEY,
-        "anthropic-version": "2023-06-01",
+        "x-goog-api-key": API_KEY,
         "content-type": "application/json",
       },
       body: JSON.stringify({
-        model: MODEL,
-        max_tokens: 1024,
-        system,
-        messages: messages.map((m) => ({ role: m.role, content: m.content })),
+        systemInstruction: { parts: [{ text: system }] },
+        contents: messages.map((m) => ({
+          role: m.role === "assistant" ? "model" : "user",
+          parts: [{ text: m.content }],
+        })),
+        generationConfig: { maxOutputTokens: 1024 },
       }),
     });
 
@@ -203,10 +204,10 @@ Deno.serve(async (req) => {
     }
 
     const data = await aiRes.json();
-    const reply =
-      Array.isArray(data?.content)
-        ? data.content.filter((b: any) => b.type === "text").map((b: any) => b.text).join("\n").trim()
-        : "";
+    const parts = data?.candidates?.[0]?.content?.parts;
+    const reply = Array.isArray(parts)
+      ? parts.map((p: any) => p?.text ?? "").join("\n").trim()
+      : "";
 
     return json({ configured: true, reply: reply || "(sin respuesta)" });
   } catch (e) {

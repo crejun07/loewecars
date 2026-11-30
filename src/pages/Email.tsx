@@ -159,7 +159,7 @@ export default function EmailPage() {
     const { data, error } = await supabase.functions.invoke("email-triage", { body: { messageId: m.id } });
     setTriaging(false);
     if (error) { toast.error("No se pudo analizar: " + error.message); return; }
-    if (data?.configured === false) { toast.error("Falta la clave de IA (ANTHROPIC_API_KEY) en Supabase."); return; }
+    if (data?.configured === false) { toast.error("Falta la clave de IA (GEMINI_API_KEY) en Cloud / Supabase."); return; }
     if (!data?.ok) { toast.error(data?.error || "No se pudo analizar."); return; }
     const updated = { ...m, ...data.triage };
     setOpenMsg(updated);
@@ -397,7 +397,7 @@ function SetupPending() {
       <ol className="list-decimal space-y-1 pl-5 text-sm">
         <li>Aplicar la migración <code className="rounded bg-muted px-1">20261117090000_email_module.sql</code> (SQL Editor de Supabase o <code className="rounded bg-muted px-1">supabase db push</code>).</li>
         <li>Desplegar las funciones: <code className="rounded bg-muted px-1">supabase functions deploy email-connect email-sync email-triage</code>.</li>
-        <li>(Opcional, para el análisis con IA) añadir el secreto <code className="rounded bg-muted px-1">ANTHROPIC_API_KEY</code>.</li>
+        <li>(Opcional, para el análisis con IA) añadir el secreto <code className="rounded bg-muted px-1">GEMINI_API_KEY</code>.</li>
       </ol>
       <p className="text-sm text-muted-foreground">Cuando esté hecho, recarga esta página y podrás añadir cuentas.</p>
     </Card>

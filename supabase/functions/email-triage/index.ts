@@ -1,11 +1,11 @@
 // On-demand AI triage of a single message: downloads its body over IMAP, asks
-// Claude to classify it, summarize, extract contact + vehicle interest and
+// Gemini to classify it, summarize, extract contact + vehicle interest and
 // draft a reply, then stores the result on the message. Never sends anything.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { corsHeaders, json, openImap, type EmailAccount } from "../_shared/imap.ts";
 
-const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
-const MODEL = "claude-sonnet-5-5";
+const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
+const DEFAULT_MODEL = "gemini-2.5-flash";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
@@ -16,13 +16,13 @@ Deno.serve(async (req) => {
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
     const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
-    const API_KEY = Deno.env.get("ANTHROPIC_API_KEY");
+    const API_KEY = Deno.env.get("GEMINI_API_KEY");
 
     const userClient = createClient(SUPABASE_URL, ANON, { global: { headers: { Authorization: authHeader } } });
     const { data: userData, error: userErr } = await userClient.auth.getUser();
     if (userErr || !userData.user) return json({ error: "Unauthorized" }, 401);
 
-    if (!API_KEY) return json({ configured: false, error: "Falta ANTHROPIC_API_KEY" }, 200);
+    if (!API_KEY) return json({ configured: false, error: "Falta GEMINI_API_KEY" }, 200);
 
     const { messageId } = (await req.json()) ?? {};
     if (!messageId) return json({ error: "Falta messageId" }, 400);
@@ -65,14 +65,21 @@ De: ${msg.from_name ?? ""} <${msg.from_address ?? ""}>
 Asunto: ${msg.subject ?? ""}
 Cuerpo: ${body || "(sin texto)"}`;
 
-    const resp = await fetch(ANTHROPIC_URL, {
+    const model = Deno.env.get("GEMINI_MODEL") || DEFAULT_MODEL;
+    const resp = await fetch(`${GEMINI_BASE}/${encodeURIComponent(model)}:generateContent`, {
       method: "POST",
-      headers: { "content-type": "application/json", "x-api-key": API_KEY, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({ model: MODEL, max_tokens: 1024, messages: [{ role: "user", content: prompt }] }),
+      headers: { "content-type": "application/json", "x-goog-api-key": API_KEY },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        generationConfig: { maxOutputTokens: 1024, responseMimeType: "application/json" },
+      }),
     });
     if (!resp.ok) return json({ error: "Error de IA: " + (await resp.text()).slice(0, 300) }, 200);
     const data = await resp.json();
-    const text: string = data?.content?.[0]?.text ?? "";
+    const parts = data?.candidates?.[0]?.content?.parts;
+    const text: string = Array.isArray(parts)
+      ? parts.map((p: any) => p?.text ?? "").join("\n")
+      : "";
 
     let parsed: any = {};
     try {
