@@ -507,6 +507,151 @@ export type Database = {
         }
         Relationships: []
       }
+      email_account_secrets: {
+        Row: {
+          account_id: string
+          app_password: string
+          updated_at: string
+        }
+        Insert: {
+          account_id: string
+          app_password: string
+          updated_at?: string
+        }
+        Update: {
+          account_id?: string
+          app_password?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "email_account_secrets_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: true
+            referencedRelation: "email_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      email_accounts: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          display_name: string | null
+          email: string
+          id: string
+          imap_host: string | null
+          imap_port: number | null
+          last_error: string | null
+          last_sync_at: string | null
+          provider: Database["public"]["Enums"]["email_provider"]
+          smtp_host: string | null
+          smtp_port: number | null
+          status: Database["public"]["Enums"]["email_account_status"]
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          display_name?: string | null
+          email: string
+          id?: string
+          imap_host?: string | null
+          imap_port?: number | null
+          last_error?: string | null
+          last_sync_at?: string | null
+          provider: Database["public"]["Enums"]["email_provider"]
+          smtp_host?: string | null
+          smtp_port?: number | null
+          status?: Database["public"]["Enums"]["email_account_status"]
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          display_name?: string | null
+          email?: string
+          id?: string
+          imap_host?: string | null
+          imap_port?: number | null
+          last_error?: string | null
+          last_sync_at?: string | null
+          provider?: Database["public"]["Enums"]["email_provider"]
+          smtp_host?: string | null
+          smtp_port?: number | null
+          status?: Database["public"]["Enums"]["email_account_status"]
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      email_messages: {
+        Row: {
+          account_id: string
+          ai_category: string | null
+          ai_contact_name: string | null
+          ai_contact_phone: string | null
+          ai_suggested_reply: string | null
+          ai_summary: string | null
+          ai_vehicle_interest: string | null
+          created_at: string
+          from_address: string | null
+          from_name: string | null
+          id: string
+          is_read: boolean
+          message_id: string | null
+          preview: string | null
+          received_at: string | null
+          subject: string | null
+          uid: string
+        }
+        Insert: {
+          account_id: string
+          ai_category?: string | null
+          ai_contact_name?: string | null
+          ai_contact_phone?: string | null
+          ai_suggested_reply?: string | null
+          ai_summary?: string | null
+          ai_vehicle_interest?: string | null
+          created_at?: string
+          from_address?: string | null
+          from_name?: string | null
+          id?: string
+          is_read?: boolean
+          message_id?: string | null
+          preview?: string | null
+          received_at?: string | null
+          subject?: string | null
+          uid: string
+        }
+        Update: {
+          account_id?: string
+          ai_category?: string | null
+          ai_contact_name?: string | null
+          ai_contact_phone?: string | null
+          ai_suggested_reply?: string | null
+          ai_summary?: string | null
+          ai_vehicle_interest?: string | null
+          created_at?: string
+          from_address?: string | null
+          from_name?: string | null
+          id?: string
+          is_read?: boolean
+          message_id?: string | null
+          preview?: string | null
+          received_at?: string | null
+          subject?: string | null
+          uid?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "email_messages_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "email_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       online_appraisals: {
         Row: {
           appointment_date: string | null
@@ -1294,6 +1439,8 @@ export type Database = {
         | "closed"
       client_status: "new" | "in_followup" | "closed"
       client_type: "seller" | "buyer" | "both"
+      email_account_status: "pending" | "connected" | "error"
+      email_provider: "gmail" | "outlook" | "hotmail" | "imap"
       fuel_type:
         | "gasoline"
         | "diesel"
@@ -1490,6 +1637,8 @@ export const Constants = {
       ],
       client_status: ["new", "in_followup", "closed"],
       client_type: ["seller", "buyer", "both"],
+      email_account_status: ["pending", "connected", "error"],
+      email_provider: ["gmail", "outlook", "hotmail", "imap"],
       fuel_type: [
         "gasoline",
         "diesel",
