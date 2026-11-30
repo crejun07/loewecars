@@ -5,16 +5,25 @@ import { useAuth } from "@/hooks/useAuth";
 import { useLocation, useNavigate } from "react-router-dom";
 import { MessageSquare, X } from "lucide-react";
 import { useEmployees } from "@/hooks/data/useDealership";
-import { playChime, showSystemNotification, autoRequestNotificationPermission, getNotifPrefs } from "@/lib/notify";
+import { playChime, showSystemNotification, autoRequestNotificationPermission, getNotifPrefs, setAppUnreadBadge } from "@/lib/notify";
 
 interface CornerBubble {
   id: string;
   convKey: string;
+  path?: string;
   senderName: string;
   initials: string;
   channelLabel: string;
   body: string;
   durationMs: number;
+}
+
+export interface CornerNoticeInput {
+  title: string;
+  badge: string;
+  body: string;
+  path: string;
+  initials?: string;
 }
 
 interface Ctx {
@@ -24,6 +33,8 @@ interface Ctx {
   refresh: () => Promise<void>;
   setActiveConv: (conversationKey: string | null) => void;
   triggerTestNotification: () => void;
+  pushCornerNotice: (notice: CornerNoticeInput) => void;
+  setEmailUnreadCount: (count: number) => void;
 }
 
 const gc = globalThis as unknown as { __chatNotifCtx?: ReturnType<typeof createContext<Ctx | undefined>> };
@@ -40,6 +51,7 @@ export function ChatNotificationsProvider({ children }: { children: ReactNode })
   const navigate = useNavigate();
   const { data: employees = [] } = useEmployees();
   const [unreadByConv, setUnreadByConv] = useState<Record<string, number>>({});
+  const [emailUnreadCount, setEmailUnreadCount] = useState(0);
   const [reads, setReads] = useState<Record<string, string>>({});
   const [bubbles, setBubbles] = useState<CornerBubble[]>([]);
   const activeConvRef = useRef<string | null>(null);
@@ -56,6 +68,31 @@ export function ChatNotificationsProvider({ children }: { children: ReactNode })
     setBubbles((prev) => [...prev.slice(-3), { ...bubble, id }]);
   }, []);
 
+  const pushCornerNotice = useCallback(
+    (notice: CornerNoticeInput) => {
+      const durationMs = Math.max(2, getNotifPrefs().durationSec) * 1000;
+      const initials =
+        notice.initials ||
+        notice.title
+          .split(/\s+/)
+          .filter(Boolean)
+          .slice(0, 2)
+          .map((p) => p[0]?.toUpperCase() ?? "")
+          .join("") ||
+        "@";
+      pushBubble({
+        convKey: "group",
+        path: notice.path,
+        senderName: notice.title,
+        initials,
+        channelLabel: notice.badge,
+        body: notice.body,
+        durationMs,
+      });
+    },
+    [pushBubble],
+  );
+
   const triggerTestNotification = useCallback(() => {
     const durationMs = Math.max(2, getNotifPrefs().durationSec) * 1000;
     pushBubble({
@@ -66,7 +103,11 @@ export function ChatNotificationsProvider({ children }: { children: ReactNode })
       body: "Mensaje de prueba: así verán los comerciales los avisos en esquina.",
       durationMs,
     });
-  }, [pushBubble]);
+    if (unreadTotal === 0) {
+      setAppUnreadBadge(1);
+      window.setTimeout(() => setAppUnreadBadge(0), durationMs);
+    }
+  }, [pushBubble, unreadTotal]);
 
   // Auto-dismiss bubbles only while the tab is visible so messages received
   // while the user is in another tab stay on screen until they switch back.
@@ -205,8 +246,23 @@ export function ChatNotificationsProvider({ children }: { children: ReactNode })
 
   const unreadTotal = Object.values(unreadByConv).reduce((a, b) => a + b, 0);
 
+  useEffect(() => {
+    setAppUnreadBadge(unreadTotal + emailUnreadCount);
+  }, [unreadTotal, emailUnreadCount]);
+
   return (
-    <ChatNotifCtx.Provider value={{ unreadTotal, unreadByConv, markRead, refresh, setActiveConv, triggerTestNotification }}>
+    <ChatNotifCtx.Provider
+      value={{
+        unreadTotal,
+        unreadByConv,
+        markRead,
+        refresh,
+        setActiveConv,
+        triggerTestNotification,
+        pushCornerNotice,
+        setEmailUnreadCount,
+      }}
+    >
       {children}
       {typeof document !== "undefined" &&
         bubbles.length > 0 &&
@@ -219,13 +275,13 @@ export function ChatNotificationsProvider({ children }: { children: ReactNode })
                 tabIndex={0}
                 onClick={() => {
                   dismissBubble(b.id);
-                  navigate(`/chat?conv=${encodeURIComponent(b.convKey)}`);
+                  navigate(b.path || `/chat?conv=${encodeURIComponent(b.convKey)}`);
                 }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
                     dismissBubble(b.id);
-                    navigate(`/chat?conv=${encodeURIComponent(b.convKey)}`);
+                    navigate(b.path || `/chat?conv=${encodeURIComponent(b.convKey)}`);
                   }
                 }}
                 className="pointer-events-auto flex w-[340px] max-w-[calc(100vw-2rem)] cursor-pointer items-start gap-3 rounded-xl border border-border bg-background/95 p-3.5 text-foreground shadow-2xl ring-1 ring-black/5 backdrop-blur transition hover:border-primary/50 animate-in fade-in slide-in-from-bottom-4 duration-200"

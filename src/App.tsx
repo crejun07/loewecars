@@ -34,11 +34,13 @@ import { PermissionsProvider } from "./hooks/usePermissions";
 import { PermissionGuard } from "./components/PermissionGuard";
 import { ChatNotificationsProvider } from "./hooks/useChatNotifications";
 import { useAgendaNotifications } from "./hooks/useAgendaNotifications";
+import { useEmailNotifications } from "./hooks/useEmailNotifications";
 
 const queryClient = new QueryClient();
 
 function AppShell({ children }: { children: ReactNode }) {
   useAgendaNotifications();
+  useEmailNotifications();
   return <>{children}</>;
 }
 
@@ -79,7 +81,7 @@ const App = () => (
                         <Route path="/settings" element={<PermissionGuard workspace="settings"><SettingsPage /></PermissionGuard>} />
                         <Route path="/chat" element={<ChatPage />} />
                         <Route path="/assistant" element={<AssistantPage />} />
-                        <Route path="/email" element={<EmailPage />} />
+                        <Route path="/email" element={<PermissionGuard workspace="settings"><EmailPage /></PermissionGuard>} />
                         <Route path="/help" element={<HelpPage />} />
                         <Route path="*" element={<NotFound />} />
                       </Routes>

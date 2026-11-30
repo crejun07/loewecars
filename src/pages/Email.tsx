@@ -146,6 +146,14 @@ export default function EmailPage() {
     load();
   }
 
+  async function openMessage(m: Message) {
+    setOpenMsg(m);
+    if (!m.is_read) {
+      setMessages((prev) => prev.map((x) => (x.id === m.id ? { ...x, is_read: true } : x)));
+      await db.from("email_messages").update({ is_read: true }).eq("id", m.id);
+    }
+  }
+
   async function triage(m: Message) {
     setTriaging(true);
     const { data, error } = await supabase.functions.invoke("email-triage", { body: { messageId: m.id } });
@@ -243,11 +251,11 @@ export default function EmailPage() {
               ) : (
                 <Card className="divide-y divide-border overflow-hidden">
                   {messages.map((m) => (
-                    <button key={m.id} onClick={() => setOpenMsg(m)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-muted/50">
-                      <Mail className="h-4 w-4 shrink-0 text-muted-foreground" />
+                    <button key={m.id} onClick={() => openMessage(m)} className={`flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-muted/50 ${!m.is_read ? "bg-primary/[0.03]" : ""}`}>
+                      <Mail className={`h-4 w-4 shrink-0 ${!m.is_read ? "text-primary" : "text-muted-foreground"}`} />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
-                          <span className="truncate text-sm font-medium">{m.from_name || m.from_address || "—"}</span>
+                          <span className={`truncate text-sm ${!m.is_read ? "font-semibold" : "font-medium"}`}>{m.from_name || m.from_address || "—"}</span>
                           {m.ai_category && <Badge className={`${catTone[m.ai_category] ?? ""} text-[10px]`}>{m.ai_category}</Badge>}
                           <span className="ml-auto shrink-0 text-xs text-muted-foreground">{m.received_at ? new Date(m.received_at).toLocaleDateString("es-ES") : ""}</span>
                         </div>

@@ -7,6 +7,22 @@
 
 let audioCtx: AudioContext | null = null;
 let unlocked = false;
+let chimeAudio: HTMLAudioElement | null = null;
+
+function getChimeUrl(): string {
+  const base =
+    (typeof import.meta !== "undefined" && (import.meta as any).env?.BASE_URL) || "/";
+  return `${base}teams-chime.mp3`;
+}
+
+function getChimeAudio(): HTMLAudioElement | null {
+  if (typeof Audio === "undefined") return null;
+  if (!chimeAudio) {
+    chimeAudio = new Audio(getChimeUrl());
+    chimeAudio.preload = "auto";
+  }
+  return chimeAudio;
+}
 
 // ---------------------------------------------------------------------------
 // Preferences (per device, persisted in localStorage)
@@ -68,17 +84,37 @@ function getCtx(): AudioContext | null {
 
 function unlock() {
   const ctx = getCtx();
-  if (!ctx) return;
-  if (ctx.state === "suspended") ctx.resume().catch(() => {});
-  // Play a silent buffer to fully unlock on iOS/Safari.
-  try {
-    const buf = ctx.createBuffer(1, 1, 22050);
-    const src = ctx.createBufferSource();
-    src.buffer = buf;
-    src.connect(ctx.destination);
-    src.start(0);
-  } catch {
-    /* ignore */
+  if (ctx) {
+    if (ctx.state === "suspended") ctx.resume().catch(() => {});
+    // Play a silent buffer to fully unlock on iOS/Safari.
+    try {
+      const buf = ctx.createBuffer(1, 1, 22050);
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.connect(ctx.destination);
+      src.start(0);
+    } catch {
+      /* ignore */
+    }
+  }
+  const audio = getChimeAudio();
+  if (audio && !unlocked) {
+    try {
+      const prevVol = audio.volume;
+      audio.volume = 0;
+      const p = audio.play();
+      if (p && typeof p.then === "function") {
+        p.then(() => {
+          audio.pause();
+          audio.currentTime = 0;
+          audio.volume = prevVol;
+        }).catch(() => {
+          audio.volume = prevVol;
+        });
+      }
+    } catch {
+      /* ignore */
+    }
   }
   unlocked = true;
 }
@@ -132,20 +168,128 @@ function playTone(
   osc2.stop(startTime + duration + 0.02);
 }
 
+function playFallbackChime(vol: number) {
+  const ctx = getCtx();
+  if (!ctx) return;
+  if (ctx.state === "suspended") ctx.resume().catch(() => {});
+  if (!unlocked && ctx.state !== "running") return;
+  const now = ctx.currentTime + 0.01;
+  playTone(ctx, 659.25, now, 0.14, 0.22 * vol);
+  playTone(ctx, 987.77, now + 0.085, 0.36, 0.26 * vol);
+}
+
 export function playChime() {
   try {
     const prefs = getNotifPrefs();
     if (!prefs.sound || prefs.volume <= 0) return;
-    const ctx = getCtx();
-    if (!ctx) return;
-    if (ctx.state === "suspended") ctx.resume().catch(() => {});
-    if (!unlocked && ctx.state !== "running") return; // will play on next chime after gesture
-
     const vol = Math.max(0, Math.min(1, prefs.volume));
-    const now = ctx.currentTime + 0.01;
-    // Crisp 2-note Microsoft Teams-style bell/marimba chime (E5 -> B5)
-    playTone(ctx, 659.25, now, 0.14, 0.22 * vol);
-    playTone(ctx, 987.77, now + 0.085, 0.36, 0.26 * vol);
+
+    const audio = getChimeAudio();
+    if (audio) {
+      audio.volume = vol;
+      audio.currentTime = 0;
+      const p = audio.play();
+      if (p && typeof p.catch === "function") {
+        p.catch(() => playFallbackChime(vol));
+      }
+      return;
+    }
+
+    playFallbackChime(vol);
+  } catch {
+    /* ignore */
+  }
+}
+
+// ---------------------------------------------------------------------------
+// App / Dock / Favicon red unread badge (macOS Dock + browser tab)
+// ---------------------------------------------------------------------------
+const BASE_TITLE = "Loewe Cars · Gestión de Concesionario";
+let baseIconImg: HTMLImageElement | null = null;
+
+function updateFaviconBadge(count: number) {
+  if (typeof document === "undefined") return;
+  const base =
+    (typeof import.meta !== "undefined" && (import.meta as any).env?.BASE_URL) || "/";
+  const defaultHref = `${base}favicon-32.png`;
+
+  let link = document.querySelector<HTMLLinkElement>('link[rel="icon"][sizes="32x32"]')
+    || document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+  if (!link) {
+    link = document.createElement("link");
+    link.rel = "icon";
+    document.head.appendChild(link);
+  }
+
+  if (count <= 0) {
+    link.href = defaultHref;
+    return;
+  }
+
+  const draw = (img: HTMLImageElement) => {
+    try {
+      const size = 64;
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      ctx.drawImage(img, 0, 0, size, size);
+
+      // Apple-style red badge in top-right corner
+      const label = count > 99 ? "99+" : String(count);
+      const radius = label.length > 2 ? 20 : 17;
+      const cx = size - radius;
+      const cy = radius;
+
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.fillStyle = "#FF3B30";
+      ctx.fill();
+
+      ctx.fillStyle = "#FFFFFF";
+      ctx.font = `bold ${label.length > 2 ? 17 : 22}px -apple-system, BlinkMacSystemFont, sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(label, cx, cy + 1);
+
+      link!.href = canvas.toDataURL("image/png");
+    } catch {
+      /* ignore */
+    }
+  };
+
+  if (baseIconImg && baseIconImg.complete && baseIconImg.naturalWidth > 0) {
+    draw(baseIconImg);
+    return;
+  }
+
+  const img = new Image();
+  img.crossOrigin = "anonymous";
+  img.onload = () => {
+    baseIconImg = img;
+    draw(img);
+  };
+  img.src = `${base}icon-192.png`;
+}
+
+export function setAppUnreadBadge(count: number) {
+  try {
+    const n = Math.max(0, Math.floor(count));
+    if (typeof document !== "undefined") {
+      document.title = n > 0 ? `(${n}) ${BASE_TITLE}` : BASE_TITLE;
+    }
+    updateFaviconBadge(n);
+
+    if (typeof navigator !== "undefined") {
+      const nav = navigator as any;
+      if (n > 0 && typeof nav.setAppBadge === "function") {
+        nav.setAppBadge(n).catch(() => {});
+      } else if (n === 0 && typeof nav.clearAppBadge === "function") {
+        nav.clearAppBadge().catch(() => {});
+      }
+    }
   } catch {
     /* ignore */
   }

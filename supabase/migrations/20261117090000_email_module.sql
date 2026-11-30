@@ -76,13 +76,16 @@ CREATE POLICY "informatica manage email accounts" ON public.email_accounts
 
 -- Secretos: ninguna política → inaccesibles desde el cliente (solo service_role).
 
--- Mensajes: cualquiera autenticado los lee (p. ej. ventas ve los leads);
--- marcar leído / editar queda para informatica.
+-- Mensajes: solo el rol informatica (administración) los lee y gestiona.
 DROP POLICY IF EXISTS "read email messages" ON public.email_messages;
 CREATE POLICY "read email messages" ON public.email_messages
-  FOR SELECT USING (auth.uid() IS NOT NULL);
+  FOR SELECT USING (public.has_role(auth.uid(), 'informatica'));
 
 DROP POLICY IF EXISTS "informatica edit email messages" ON public.email_messages;
 CREATE POLICY "informatica edit email messages" ON public.email_messages
   FOR UPDATE USING (public.has_role(auth.uid(), 'informatica'))
   WITH CHECK (public.has_role(auth.uid(), 'informatica'));
+
+DO $$ BEGIN
+  ALTER PUBLICATION supabase_realtime ADD TABLE public.email_messages;
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
