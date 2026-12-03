@@ -25,13 +25,14 @@ export type Database = {
           extra_data: Json | null
           id: string
           is_broadcast: boolean
-          metadata: Json
+          metadata: NonNullable<Json>
           status: string
           title: string
           updated_at: string
           user_id: string | null
           vehicle_id: string | null
         }
+        ComputedFields: never
         Insert: {
           completed_at?: string | null
           created_at?: string
@@ -42,7 +43,7 @@ export type Database = {
           extra_data?: Json | null
           id?: string
           is_broadcast?: boolean
-          metadata?: Json
+          metadata?: NonNullable<Json>
           status?: string
           title: string
           updated_at?: string
@@ -59,7 +60,7 @@ export type Database = {
           extra_data?: Json | null
           id?: string
           is_broadcast?: boolean
-          metadata?: Json
+          metadata?: NonNullable<Json>
           status?: string
           title?: string
           updated_at?: string
@@ -105,6 +106,7 @@ export type Database = {
           withdrawal_authorized: boolean
           year: number | null
         }
+        ComputedFields: never
         Insert: {
           auction_date?: string | null
           auction_house?: string | null
@@ -183,6 +185,7 @@ export type Database = {
           user_id: string | null
           user_name: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           changes?: Json | null
@@ -219,6 +222,7 @@ export type Database = {
           recipient_id: string | null
           sender_id: string
         }
+        ComputedFields: never
         Insert: {
           attachment_name?: string | null
           attachment_path?: string | null
@@ -249,6 +253,7 @@ export type Database = {
           last_read_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           conversation_key: string
           last_read_at?: string
@@ -272,6 +277,7 @@ export type Database = {
           notes: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           claim_id: string
           created_at?: string
@@ -315,6 +321,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           claim_id: string
           created_at?: string
@@ -384,6 +391,7 @@ export type Database = {
           vehicle_model: string | null
           vehicle_plate: string | null
         }
+        ComputedFields: never
         Insert: {
           amount_claimed?: number | null
           burofax_received?: boolean
@@ -477,6 +485,7 @@ export type Database = {
           status: Database["public"]["Enums"]["client_status"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           client_type?: Database["public"]["Enums"]["client_type"]
           created_at?: string
@@ -513,6 +522,7 @@ export type Database = {
           app_password: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           account_id: string
           app_password: string
@@ -550,6 +560,7 @@ export type Database = {
           status: Database["public"]["Enums"]["email_account_status"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -604,6 +615,7 @@ export type Database = {
           subject: string | null
           uid: string
         }
+        ComputedFields: never
         Insert: {
           account_id: string
           ai_category?: string | null
@@ -675,6 +687,7 @@ export type Database = {
           version: string | null
           wants_appointment: boolean
         }
+        ComputedFields: never
         Insert: {
           appointment_date?: string | null
           brand: string
@@ -729,6 +742,7 @@ export type Database = {
           updated_at: string
           username: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           full_name?: string | null
@@ -756,6 +770,7 @@ export type Database = {
           updated_at: string
           workspace: string
         }
+        ComputedFields: never
         Insert: {
           can_edit?: boolean
           can_view?: boolean
@@ -792,6 +807,7 @@ export type Database = {
           updated_at: string
           vehicle_id: string | null
         }
+        ComputedFields: never
         Insert: {
           assigned_to?: string | null
           client_id?: string | null
@@ -857,6 +873,7 @@ export type Database = {
           vehicle_id: string | null
           workshop_id: string | null
         }
+        ComputedFields: never
         Insert: {
           cancellation_reason?: string | null
           cost?: number | null
@@ -923,6 +940,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -950,6 +968,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           completed_at?: string | null
           created_at?: string
@@ -1028,7 +1047,7 @@ export type Database = {
           offered_price: number | null
           operation_type: string | null
           parcel_shelf: boolean | null
-          photos: Json
+          photos: NonNullable<Json>
           rear_camera: boolean | null
           service_history: boolean | null
           service_manual: boolean | null
@@ -1048,6 +1067,7 @@ export type Database = {
           workshop_value: number | null
           year: number | null
         }
+        ComputedFields: never
         Insert: {
           alloy_wheels?: boolean | null
           anti_theft?: boolean | null
@@ -1099,7 +1119,7 @@ export type Database = {
           offered_price?: number | null
           operation_type?: string | null
           parcel_shelf?: boolean | null
-          photos?: Json
+          photos?: NonNullable<Json>
           rear_camera?: boolean | null
           service_history?: boolean | null
           service_manual?: boolean | null
@@ -1170,7 +1190,7 @@ export type Database = {
           offered_price?: number | null
           operation_type?: string | null
           parcel_shelf?: boolean | null
-          photos?: Json
+          photos?: NonNullable<Json>
           rear_camera?: boolean | null
           service_history?: boolean | null
           service_manual?: boolean | null
@@ -1217,6 +1237,7 @@ export type Database = {
           name: string
           vehicle_id: string
         }
+        ComputedFields: never
         Insert: {
           content_type?: string
           created_at?: string
@@ -1254,6 +1275,7 @@ export type Database = {
           first_registration_date: string | null
           fuel_type: Database["public"]["Enums"]["fuel_type"] | null
           holder: string | null
+          holder_since: string | null
           horsepower: number | null
           id: string
           image_url: string | null
@@ -1275,6 +1297,7 @@ export type Database = {
           vin: string | null
           year: number | null
         }
+        ComputedFields: never
         Insert: {
           bate_date?: string | null
           brand: string
@@ -1283,6 +1306,7 @@ export type Database = {
           first_registration_date?: string | null
           fuel_type?: Database["public"]["Enums"]["fuel_type"] | null
           holder?: string | null
+          holder_since?: string | null
           horsepower?: number | null
           id?: string
           image_url?: string | null
@@ -1294,7 +1318,7 @@ export type Database = {
           model: string
           next_itv_date?: string | null
           notes?: string | null
-          profit_margin?: number | null
+          profit_margin?: never
           purchase_price?: number
           selling_price?: number
           status?: Database["public"]["Enums"]["stock_status"]
@@ -1312,6 +1336,7 @@ export type Database = {
           first_registration_date?: string | null
           fuel_type?: Database["public"]["Enums"]["fuel_type"] | null
           holder?: string | null
+          holder_since?: string | null
           horsepower?: number | null
           id?: string
           image_url?: string | null
@@ -1323,7 +1348,7 @@ export type Database = {
           model?: string
           next_itv_date?: string | null
           notes?: string | null
-          profit_margin?: number | null
+          profit_margin?: never
           purchase_price?: number
           selling_price?: number
           status?: Database["public"]["Enums"]["stock_status"]
@@ -1348,6 +1373,7 @@ export type Database = {
           updated_at: string
           vehicle_id: string | null
         }
+        ComputedFields: never
         Insert: {
           cost?: number | null
           created_at?: string
@@ -1397,7 +1423,7 @@ export type Database = {
         Returns: boolean
       }
       list_all_users: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           full_name: string
           id: string

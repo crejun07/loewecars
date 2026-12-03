@@ -30,7 +30,7 @@ const emptyForm = {
   brand: "", model: "", license_plate: "", vin: "", horsepower: "", first_registration_date: "", insured: false, mileage: "" as any, fuel_type: "gasoline", transmission: "manual",
   purchase_price: "" as any, selling_price: "" as any, status: "preparing",
   listing_status: "pending_listing", holder: "", vat_type: "rg",
-  entry_date: new Date().toISOString().slice(0, 10), next_itv_date: "", bate_date: "", location: "", image_url: "", notes: "",
+  entry_date: new Date().toISOString().slice(0, 10), next_itv_date: "", bate_date: "", holder_since: "", location: "", image_url: "", notes: "",
 };
 
 export default function StockPage() {
@@ -196,7 +196,7 @@ export default function StockPage() {
       purchase_price: s.purchase_price ?? 0, selling_price: s.selling_price ?? 0,
       status: s.status, listing_status: s.listing_status ?? "pending_listing", holder: s.holder ?? "",
       vat_type: s.vat_type ?? "rg",
-      entry_date: s.entry_date, next_itv_date: s.next_itv_date ?? "", bate_date: s.bate_date ?? "",
+      entry_date: s.entry_date, next_itv_date: s.next_itv_date ?? "", bate_date: s.bate_date ?? "", holder_since: s.holder_since ?? "",
       location: s.location ?? "", image_url: s.image_url ?? "", notes: s.notes ?? "",
     });
     setOpen(true);
@@ -228,6 +228,7 @@ export default function StockPage() {
       selling_price: Number(form.selling_price) || 0,
       next_itv_date: form.next_itv_date || null,
       bate_date: form.bate_date || null,
+      holder_since: form.holder === "orlando_cars" ? (form.holder_since || null) : null,
     };
     const { error } = editing
       ? await supabase.from("vehicle_stock").update(payload).eq("id", editing.id)
@@ -693,7 +694,15 @@ export default function StockPage() {
           </Select>
         </Field>
         <Field label="Titularidad">
-          <Select value={form.holder || "__none__"} onValueChange={(v) => setForm({ ...form, holder: v === "__none__" ? "" : v })}>
+          <Select value={form.holder || "__none__"} onValueChange={(v) => {
+            const holder = v === "__none__" ? "" : v;
+            setForm({
+              ...form,
+              holder,
+              bate_date: form.holder === "bate" && holder !== "bate" ? "" : form.bate_date,
+              holder_since: holder === "orlando_cars" ? (form.holder_since || (form.holder !== "orlando_cars" ? new Date().toISOString().slice(0, 10) : "")) : "",
+            });
+          }}>
             <SelectTrigger><SelectValue placeholder="Sin asignar" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="__none__">— Sin asignar —</SelectItem>
@@ -701,6 +710,9 @@ export default function StockPage() {
             </SelectContent>
           </Select>
         </Field>
+        {form.holder === "orlando_cars" && (
+          <Field label="En titularidad Orlando Cars desde"><Input type="date" value={form.holder_since} onChange={(e) => setForm({ ...form, holder_since: e.target.value })} /></Field>
+        )}
         <Field label="Anuncio web">
           <Select value={form.listing_status} onValueChange={(v) => setForm({ ...form, listing_status: v })}>
             <SelectTrigger><SelectValue /></SelectTrigger>
@@ -797,7 +809,7 @@ export default function StockPage() {
                 <Detail label="Estado" value={stockStatusLabels[viewing.status] ?? viewing.status} />
                 <Detail label="Anuncio web" value={listingStatusLabels[viewing.listing_status ?? "pending_listing"]} />
                 <Detail label="Régimen IVA" value={viewing.vat_type === "rebu" ? "REBU (Sin IVA)" : "RG (IVA)"} />
-                <Detail label="Titularidad" value={viewing.holder ? vehicleHolderLabels[viewing.holder] ?? viewing.holder : "—"} />
+                <Detail label="Titularidad" value={viewing.holder ? `${vehicleHolderLabels[viewing.holder] ?? viewing.holder}${viewing.holder === "orlando_cars" && viewing.holder_since ? ` (desde ${formatDate(viewing.holder_since)})` : ""}` : "—"} />
                 <Detail label="Ubicación" value={viewing.location || "—"} />
                 <Detail label="Precio compra" value={showSensitive ? formatCurrency(viewing.purchase_price) : "—"} />
                 <Detail label="Precio venta" value={formatCurrency(viewing.selling_price)} />
