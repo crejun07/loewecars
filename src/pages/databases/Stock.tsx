@@ -1,6 +1,8 @@
 import { useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { StockListSheet } from "@/components/shared/StockListSheet";
 import { useNavigate } from "react-router-dom";
-import { Plus, LayoutGrid, Table as TableIcon, Pencil, Trash2, Car, Filter, Globe, Upload, X, Loader2, Eye, Search, ArrowUpDown } from "lucide-react";
+import { Plus, LayoutGrid, Table as TableIcon, Pencil, Trash2, Car, Filter, Globe, Upload, X, Loader2, Eye, Search, ArrowUpDown, FileDown } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader } from "@/components/shared/PageHeader";
@@ -324,8 +326,13 @@ export default function StockPage() {
     qc.invalidateQueries({ queryKey: ["auctions"] });
   }
 
+  const filterNames: Record<string, string> = { all: "Todos", available: "Solo disponibles", bate: "En BATE", no_itv: "Sin ITV", itv_expired: "ITV vencida" };
+  const exportLabel = [group === "sold" ? "Vendidos" : "En stock", filterNames[statusFilter] ?? statusFilter, search.trim() ? `búsqueda "${search.trim()}"` : ""].filter(Boolean).join(" · ");
+  const printRoot = typeof document !== "undefined" ? document.getElementById("print-root") : null;
+
   return (
     <div>
+      {printRoot && createPortal(<StockListSheet items={items} filterLabel={exportLabel} />, printRoot)}
       <PageHeader
         title="Stock de vehículos"
         description={`${stock.length} vehículos`}
@@ -335,6 +342,9 @@ export default function StockPage() {
               <Button size="sm" variant={group === "active" ? "secondary" : "ghost"} className="rounded-r-none" onClick={() => setGroup("active")}>En stock</Button>
               <Button size="sm" variant={group === "sold" ? "secondary" : "ghost"} className="rounded-l-none" onClick={() => setGroup("sold")}>Vendidos</Button>
             </div>
+            <Button size="sm" variant="outline" onClick={() => { if (!items.length) { toast.error("No hay vehículos en el listado"); return; } window.print(); }}>
+              <FileDown className="mr-1.5 h-3.5 w-3.5" />Exportar PDF ({items.length})
+            </Button>
             <Select value={statusFilter} onValueChange={setStatusFilter}>
               <SelectTrigger className="h-8 w-[200px] text-xs" aria-label="Filtrar vehículos">
                 <span className="flex items-center gap-1">
