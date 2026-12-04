@@ -56,6 +56,8 @@ export function useEmailNotifications() {
       if (disabledRef.current) return;
       if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
       try {
+        const { data: s } = await supabase.auth.getSession();
+        if (!s.session) return;
         await supabase.functions.invoke("email-sync", { body: {} });
       } catch {
         /* ignore if edge function is not deployed yet */

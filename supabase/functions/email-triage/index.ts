@@ -1,7 +1,7 @@
 // On-demand AI triage of a single message: downloads its body over IMAP, asks
 // Gemini to classify it, summarize, extract contact + vehicle interest and
 // draft a reply, then stores the result on the message. Never sends anything.
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders, json, openImap, type EmailAccount } from "../_shared/imap.ts";
 
 const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
@@ -19,7 +19,8 @@ Deno.serve(async (req) => {
     const API_KEY = Deno.env.get("GEMINI_API_KEY");
 
     const userClient = createClient(SUPABASE_URL, ANON, { global: { headers: { Authorization: authHeader } } });
-    const { data: userData, error: userErr } = await userClient.auth.getUser();
+    const { data: claimsData, error: userErr } = await userClient.auth.getClaims(authHeader.replace("Bearer ", ""));
+    const userData = { user: claimsData?.claims ? { id: claimsData.claims.sub as string, email: claimsData.claims.email as string } : null };
     if (userErr || !userData.user) return json({ error: "Unauthorized" }, 401);
 
     if (!API_KEY) return json({ configured: false, error: "Falta GEMINI_API_KEY" }, 200);

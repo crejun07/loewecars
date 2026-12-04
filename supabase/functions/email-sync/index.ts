@@ -1,6 +1,6 @@
 // Pulls the most recent messages (envelope headers) from one or all connected
 // accounts into email_messages. Any authenticated user can trigger a refresh.
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders, json, openImap, type EmailAccount } from "../_shared/imap.ts";
 
 const FETCH_COUNT = 30; // most recent N messages per account
@@ -16,8 +16,9 @@ Deno.serve(async (req) => {
     const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
 
     const userClient = createClient(SUPABASE_URL, ANON, { global: { headers: { Authorization: authHeader } } });
-    const { data: userData, error: userErr } = await userClient.auth.getUser();
-    if (userErr || !userData.user) return json({ error: "Unauthorized" }, 401);
+    const { data: claimsData, error: userErr } = await userClient.auth.getClaims(authHeader.replace("Bearer ", ""));
+    const userData = { user: claimsData?.claims ? { id: claimsData.claims.sub as string, email: claimsData.claims.email as string } : null };
+    if (userErr || !userData.user) { console.error("auth failed", userErr?.message); return json({ error: "Unauthorized" }, 401); }
 
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
     const { accountId } = (await req.json().catch(() => ({}))) ?? {};

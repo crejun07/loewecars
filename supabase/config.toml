@@ -4,16 +4,16 @@ project_id = "bfhnhfybdqecsugyastu"
 verify_jwt = false
 
 [functions.admin-create-user]
-verify_jwt = true
+verify_jwt = false
 
 [functions.ai-assistant]
-verify_jwt = true
+verify_jwt = false
 
 [functions.email-connect]
-verify_jwt = true
+verify_jwt = false
 
 [functions.email-sync]
-verify_jwt = true
+verify_jwt = false
 
 [functions.email-triage]
-verify_jwt = true
+verify_jwt = false
