@@ -120,6 +120,7 @@ export function AppSidebar() {
                   </NavLink>
                 </SidebarMenuButton>
               </SidebarMenuItem>
+              {isInformatica && (
               <SidebarMenuItem>
                 <SidebarMenuButton asChild isActive={location.pathname.startsWith("/assistant")}>
                   <NavLink
@@ -132,6 +133,7 @@ export function AppSidebar() {
                   </NavLink>
                 </SidebarMenuButton>
               </SidebarMenuItem>
+              )}
               {isInformatica && (
                 <SidebarMenuItem>
                   <SidebarMenuButton asChild isActive={location.pathname.startsWith("/email")}>

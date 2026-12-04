@@ -30,7 +30,14 @@ import HelpPage from "./pages/Help.tsx";
 import { AppLayout } from "./components/layout/AppLayout.tsx";
 import { AuthProvider } from "./hooks/useAuth";
 import { ProtectedRoute } from "./components/ProtectedRoute";
-import { PermissionsProvider } from "./hooks/usePermissions";
+import { PermissionsProvider, usePermissions } from "./hooks/usePermissions";
+import { Navigate } from "react-router-dom";
+
+function InformaticaOnly({ children }: { children: ReactNode }) {
+  const { isInformatica, loading } = usePermissions();
+  if (loading) return null;
+  return isInformatica ? <>{children}</> : <Navigate to="/" replace />;
+}
 import { PermissionGuard } from "./components/PermissionGuard";
 import { ChatNotificationsProvider } from "./hooks/useChatNotifications";
 import { useAgendaNotifications } from "./hooks/useAgendaNotifications";
@@ -80,7 +87,7 @@ const App = () => (
                         <Route path="/history" element={<PermissionGuard workspace="history"><HistoryPage /></PermissionGuard>} />
                         <Route path="/settings" element={<PermissionGuard workspace="settings"><SettingsPage /></PermissionGuard>} />
                         <Route path="/chat" element={<ChatPage />} />
-                        <Route path="/assistant" element={<AssistantPage />} />
+                        <Route path="/assistant" element={<InformaticaOnly><AssistantPage /></InformaticaOnly>} />
                         <Route path="/email" element={<PermissionGuard workspace="settings"><EmailPage /></PermissionGuard>} />
                         <Route path="/help" element={<HelpPage />} />
                         <Route path="*" element={<NotFound />} />

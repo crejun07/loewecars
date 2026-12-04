@@ -150,6 +150,8 @@ Deno.serve(async (req) => {
     });
     const { data: userData, error: userErr } = await db.auth.getUser();
     if (userErr || !userData.user) return json({ error: "Unauthorized" }, 401);
+    const { data: isInf } = await db.rpc("has_role", { _user_id: userData.user.id, _role: "informatica" });
+    if (!isInf) return json({ error: "Solo Informática puede usar el asistente" }, 403);
 
     const body = await req.json().catch(() => ({}));
     const rawMessages: Msg[] = Array.isArray(body?.messages) ? body.messages : [];
