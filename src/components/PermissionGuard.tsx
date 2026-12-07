@@ -3,7 +3,13 @@ import { Navigate } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { usePermissions, type Workspace } from "@/hooks/usePermissions";
 
-export function PermissionGuard({ workspace, children }: { workspace: Workspace; children: ReactNode }) {
+export function PermissionGuard({
+  workspace,
+  children,
+}: {
+  workspace: Workspace | Workspace[];
+  children: ReactNode;
+}) {
   const { canView, loading } = usePermissions();
   if (loading) {
     return (
@@ -12,6 +18,7 @@ export function PermissionGuard({ workspace, children }: { workspace: Workspace;
       </div>
     );
   }
-  if (!canView(workspace)) return <Navigate to="/" replace />;
+  const allowed = Array.isArray(workspace) ? workspace.some((w) => canView(w)) : canView(workspace);
+  if (!allowed) return <Navigate to="/" replace />;
   return <>{children}</>;
 }

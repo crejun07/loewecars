@@ -83,7 +83,7 @@ const App = () => (
                         <Route path="/catalog" element={<CatalogPage />} />
                         <Route path="/agenda" element={<AgendaPage />} />
                         <Route path="/tasks" element={<TasksPage />} />
-                        <Route path="/reports" element={<PermissionGuard workspace="reports"><ReportsPage /></PermissionGuard>} />
+                        <Route path="/reports" element={<PermissionGuard workspace={["reports", "stock"]}><ReportsPage /></PermissionGuard>} />
                         <Route path="/history" element={<PermissionGuard workspace="history"><HistoryPage /></PermissionGuard>} />
                         <Route path="/settings" element={<PermissionGuard workspace="settings"><SettingsPage /></PermissionGuard>} />
                         <Route path="/chat" element={<ChatPage />} />

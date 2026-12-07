@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { StockListSheet } from "@/components/shared/StockListSheet";
 import { useNavigate } from "react-router-dom";
-import { Plus, LayoutGrid, Table as TableIcon, Pencil, Trash2, Car, Filter, Globe, Upload, X, Loader2, Eye, Search, ArrowUpDown, FileDown } from "lucide-react";
+import { Plus, LayoutGrid, Table as TableIcon, Pencil, Trash2, Car, Filter, Globe, Upload, X, Loader2, Eye, Search, ArrowUpDown, FileDown, Shield } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader } from "@/components/shared/PageHeader";
@@ -345,6 +345,9 @@ export default function StockPage() {
             </div>
             <Button size="sm" variant="outline" onClick={() => { if (!items.length) { toast.error("No hay vehículos en el listado"); return; } window.print(); }}>
               <FileDown className="mr-1.5 h-3.5 w-3.5" />Exportar PDF ({items.length})
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => navigate("/reports?tab=itv")}>
+              <Shield className="mr-1.5 h-3.5 w-3.5" />Informe ITV
             </Button>
             <Select value={statusFilter} onValueChange={setStatusFilter}>
               <SelectTrigger className="h-8 w-[200px] text-xs" aria-label="Filtrar vehículos">

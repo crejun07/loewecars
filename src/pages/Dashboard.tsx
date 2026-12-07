@@ -195,7 +195,7 @@ export default function Dashboard() {
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-xs text-muted-foreground">≤ 30 días</span>
-                {canView("reports") && (
+                {(canView("reports") || canView("stock")) && (
                   <Link to="/reports?tab=itv" className="text-xs font-medium text-primary hover:underline">
                     Informe
                   </Link>

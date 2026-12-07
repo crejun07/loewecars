@@ -14,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useStock, useWorkshop, useSpareParts } from "@/hooks/data/useDealership";
+import { usePermissions } from "@/hooks/usePermissions";
 import {
   daysUntil,
   formatCurrency,
@@ -35,15 +36,24 @@ function normalizePlate(s: string) {
 }
 
 export default function ReportsPage() {
+  const { canView } = usePermissions();
+  const canViewVehicleReports = canView("reports");
   const [searchParams, setSearchParams] = useSearchParams();
-  const [tab, setTab] = useState<"vehicle" | "itv">(searchParams.get("tab") === "itv" ? "itv" : "vehicle");
+  const [tab, setTab] = useState<"vehicle" | "itv">(
+    !canViewVehicleReports || searchParams.get("tab") === "itv" ? "itv" : "vehicle",
+  );
 
   useEffect(() => {
+    if (!canViewVehicleReports) {
+      setTab("itv");
+      return;
+    }
     const param = searchParams.get("tab");
     if (param === "itv" || param === "vehicle") setTab(param);
-  }, [searchParams]);
+  }, [searchParams, canViewVehicleReports]);
 
   const onTabChange = (next: string) => {
+    if (!canViewVehicleReports) return;
     const t = next === "itv" ? "itv" : "vehicle";
     setTab(t);
     setSearchParams(t === "itv" ? { tab: "itv" } : {}, { replace: true });
@@ -216,9 +226,11 @@ export default function ReportsPage() {
       <div className="flex-1 overflow-auto p-6">
         <Tabs value={tab} onValueChange={onTabChange} className="space-y-6">
           <TabsList>
-            <TabsTrigger value="vehicle" className="gap-1.5">
-              <Car className="h-4 w-4" /> Por vehículo (matrícula)
-            </TabsTrigger>
+            {canViewVehicleReports && (
+              <TabsTrigger value="vehicle" className="gap-1.5">
+                <Car className="h-4 w-4" /> Por vehículo (matrícula)
+              </TabsTrigger>
+            )}
             <TabsTrigger value="itv" className="gap-1.5">
               <Shield className="h-4 w-4" /> Informe de ITV
             </TabsTrigger>
