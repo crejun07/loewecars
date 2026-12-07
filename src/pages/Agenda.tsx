@@ -155,6 +155,13 @@ export default function AgendaPage() {
       .sort((a, b) => b.priority - a.priority),
     [myTasks, selectedDate],
   );
+  const upcomingTasks = useMemo(() => {
+    const today = format(new Date(), "yyyy-MM-dd");
+    return myTasks
+      .filter((t) => !t.done && t.due_date >= today)
+      .sort((a, b) => a.due_date.localeCompare(b.due_date) || b.priority - a.priority)
+      .slice(0, 8);
+  }, [myTasks]);
   const selectedDayEvents = useMemo(() => {
     return events.filter((e) => isSameDay(new Date(e.event_date), selectedDate));
   }, [events, selectedDate]);
@@ -352,9 +359,24 @@ export default function AgendaPage() {
               <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                 Próximos eventos
               </div>
-              {upcoming.length === 0 ? (
+              {upcomingTasks.map((t) => (
+                <button
+                  key={t.id}
+                  onClick={() => setSelectedDate(new Date(t.due_date + "T00:00:00"))}
+                  className={cn("w-full text-left rounded-md p-2 hover:opacity-80", taskPriorityCard[t.priority] ?? taskPriorityCard[3])}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-medium truncate">{t.title}</span>
+                    <span className="text-[10px] text-muted-foreground shrink-0">Tarea · P{t.priority}</span>
+                  </div>
+                  <div className="text-xs text-muted-foreground">
+                    {format(new Date(t.due_date + "T00:00:00"), "d MMM", { locale: es })}
+                  </div>
+                </button>
+              ))}
+              {upcoming.length === 0 && upcomingTasks.length === 0 ? (
                 <div className="text-sm text-muted-foreground py-3 text-center">Sin eventos próximos</div>
-              ) : (
+              ) : upcoming.length === 0 ? null : (
                 upcoming.map((e) => (
                   <button
                     key={e.id}
