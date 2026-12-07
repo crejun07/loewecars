@@ -1,7 +1,9 @@
+import { Link } from "react-router-dom";
 import { useMemo, useState } from "react";
 import { format, isSameDay, startOfDay } from "date-fns";
 import { es } from "date-fns/locale";
 import { CalendarIcon, Plus, Check, Trash2, Car, Wrench, Truck, Shield, Package, FileText, Bell, Loader2, Users } from "lucide-react";
+import { taskPriorityCard, taskPriorityLabel } from "@/lib/taskPriority";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -97,6 +99,23 @@ export default function AgendaPage() {
   const { data: events = [], isLoading } = useAgendaEvents();
   const { data: stock = [] } = useStock();
   const { data: employees = [] } = useEmployees();
+  const { data: myTasks = [] } = useQuery({
+    queryKey: ["user_tasks", "agenda", user?.id],
+    enabled: !!user,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("user_tasks")
+        .select("id,title,priority,done,due_date")
+        .eq("user_id", user!.id)
+        .not("due_date", "is", null);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+  const taskDays = useMemo(
+    () => myTasks.filter((t) => !t.done).map((t) => new Date(t.due_date + "T00:00:00")),
+    [myTasks],
+  );
 
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -130,6 +149,12 @@ export default function AgendaPage() {
     [eventsByDay],
   );
 
+  const selectedDayTasks = useMemo(
+    () => myTasks
+      .filter((t) => t.due_date === format(selectedDate, "yyyy-MM-dd"))
+      .sort((a, b) => b.priority - a.priority),
+    [myTasks, selectedDate],
+  );
   const selectedDayEvents = useMemo(() => {
     return events.filter((e) => isSameDay(new Date(e.event_date), selectedDate));
   }, [events, selectedDate]);
@@ -317,7 +342,7 @@ export default function AgendaPage() {
               selected={selectedDate}
               onSelect={(d) => d && setSelectedDate(d)}
               locale={es}
-              modifiers={{ hasEvent: daysWithEvents }}
+              modifiers={{ hasEvent: [...daysWithEvents, ...taskDays] }}
               modifiersClassNames={{
                 hasEvent: "relative font-semibold text-primary after:absolute after:bottom-1 after:left-1/2 after:-translate-x-1/2 after:h-1 after:w-1 after:rounded-full after:bg-primary",
               }}
@@ -371,6 +396,19 @@ export default function AgendaPage() {
               </Button>
             </div>
 
+            {selectedDayTasks.length > 0 && (
+              <div className="mb-4 space-y-2">
+                <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Mis tareas</div>
+                {selectedDayTasks.map((t) => (
+                  <Link key={t.id} to="/tasks" className={cn("block rounded-md p-2.5 hover:opacity-80", taskPriorityCard[t.priority] ?? taskPriorityCard[3], t.done && "opacity-50")}>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className={cn("text-sm font-medium", t.done && "line-through")}>{t.title}</span>
+                      <span className="text-[10px] text-muted-foreground shrink-0">{taskPriorityLabel[t.priority]}</span>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            )}
             {isLoading ? (
               <div className="flex justify-center py-10">
                 <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
