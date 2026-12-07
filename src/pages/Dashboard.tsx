@@ -43,7 +43,7 @@ function Kpi({ label, value, sub }: { label: string; value: string | number; sub
 
 export default function Dashboard() {
   const { user } = useAuth();
-  const { roles } = usePermissions();
+  const { roles, canView } = usePermissions();
   const isAdmin = roles.includes("admin");
   const { data: clients = [] } = useClients();
   const { data: stock = [] } = useStock();
@@ -193,7 +193,14 @@ export default function Dashboard() {
                 <AlertTriangle className="h-4 w-4 text-warning" />
                 <h2 className="text-sm font-semibold">Alertas ITV</h2>
               </div>
-              <span className="text-xs text-muted-foreground">≤ 30 días</span>
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-muted-foreground">≤ 30 días</span>
+                {canView("reports") && (
+                  <Link to="/reports?tab=itv" className="text-xs font-medium text-primary hover:underline">
+                    Informe
+                  </Link>
+                )}
+              </div>
             </div>
             <div className="divide-y divide-border">
               {itvAlerts.length === 0 ? (

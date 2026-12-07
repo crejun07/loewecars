@@ -1,14 +1,21 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { Search, Car, Wrench, Package, Calendar, FileText } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
+import { Search, Car, Wrench, Package, Calendar, FileText, Download, AlertTriangle, Shield } from "lucide-react";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { StatusBadge } from "@/components/shared/StatusBadge";
+import { ItvReportSheet, getItvSituation, type ItvReportItem } from "@/components/shared/ItvReportSheet";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useStock, useWorkshop, useSpareParts } from "@/hooks/data/useDealership";
 import {
+  daysUntil,
   formatCurrency,
   formatDate,
   workshopStatusLabels,
@@ -28,12 +35,32 @@ function normalizePlate(s: string) {
 }
 
 export default function ReportsPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [tab, setTab] = useState<"vehicle" | "itv">(searchParams.get("tab") === "itv" ? "itv" : "vehicle");
+
+  useEffect(() => {
+    const param = searchParams.get("tab");
+    if (param === "itv" || param === "vehicle") setTab(param);
+  }, [searchParams]);
+
+  const onTabChange = (next: string) => {
+    const t = next === "itv" ? "itv" : "vehicle";
+    setTab(t);
+    setSearchParams(t === "itv" ? { tab: "itv" } : {}, { replace: true });
+  };
+
   const { data: stock = [] } = useStock();
   const { data: workshop = [] } = useWorkshop();
   const { data: spareParts = [] } = useSpareParts();
 
   const [query, setQuery] = useState("");
   const [searched, setSearched] = useState("");
+
+  // ITV report filters
+  const [horizon, setHorizon] = useState<"30" | "60" | "90" | "expired" | "all">("30");
+  const [includeMissing, setIncludeMissing] = useState(true);
+  const [excludeSold, setExcludeSold] = useState(true);
+  const [itvSearch, setItvSearch] = useState("");
 
   const matches = useMemo(() => {
     const q = normalizePlate(searched);
@@ -56,6 +83,98 @@ export default function ReportsPage() {
   const totalPartsCost = vehicleSpareParts.reduce((sum, p) => sum + Number(p.cost || 0), 0);
   const totalCost = totalWorkshopCost + totalPartsCost;
 
+  const itvItems = useMemo(() => {
+    const q = itvSearch.trim().toLowerCase();
+    const maxDays = horizon === "30" ? 30 : horizon === "60" ? 60 : horizon === "90" ? 90 : horizon === "expired" ? -1 : null;
+
+    const list = (stock as ItvReportItem[]).filter((v) => {
+      if (excludeSold && v.status === "sold") return false;
+      if (q) {
+        const hay = `${v.license_plate ?? ""} ${v.brand} ${v.model} ${v.location ?? ""} ${v.vin ?? ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      const d = daysUntil(v.next_itv_date);
+      if (d === null) return includeMissing;
+      if (horizon === "all") return true;
+      if (horizon === "expired") return d < 0;
+      return maxDays !== null && d <= maxDays;
+    });
+
+    // Sort: expired first (most overdue), then soonest to expire, then missing ITV
+    return [...list].sort((a, b) => {
+      const da = daysUntil(a.next_itv_date);
+      const db = daysUntil(b.next_itv_date);
+      if (da === null && db === null) return `${a.brand} ${a.model}`.localeCompare(`${b.brand} ${b.model}`);
+      if (da === null) return 1;
+      if (db === null) return -1;
+      return da - db;
+    });
+  }, [stock, horizon, includeMissing, excludeSold, itvSearch]);
+
+  const itvSummary = useMemo(() => {
+    let expired = 0;
+    let urgent = 0;
+    let soon = 0;
+    let missing = 0;
+    for (const v of itvItems) {
+      const d = daysUntil(v.next_itv_date);
+      if (d === null) missing++;
+      else if (d < 0) expired++;
+      else {
+        soon++;
+        if (d <= 7) urgent++;
+      }
+    }
+    return { expired, urgent, soon, missing };
+  }, [itvItems]);
+
+  const itvFilterLabel = useMemo(() => {
+    const horizonText =
+      horizon === "expired"
+        ? "Solo ITV vencida"
+        : horizon === "all"
+          ? "Todo el stock"
+          : `ITV vencida o caduca en ≤ ${horizon} días`;
+    const extras = [
+      excludeSold ? "Excluye vendidos" : "Incluye vendidos",
+      includeMissing ? "Incluye sin fecha" : "Solo con fecha",
+      itvSearch.trim() ? `Filtro: "${itvSearch.trim()}"` : "",
+    ].filter(Boolean);
+    return `${horizonText} · ${extras.join(" · ")}`;
+  }, [horizon, excludeSold, includeMissing, itvSearch]);
+
+  function downloadItvCsv() {
+    if (!itvItems.length) return;
+    const esc = (val: unknown) => `"${String(val ?? "").replace(/"/g, '""')}"`;
+    const headers = ["#", "Matrícula", "Marca", "Modelo", "Año", "Bastidor", "Ubicación", "Estado", "Fecha ITV", "Situación", "Notas"];
+    const rows = itvItems.map((v, i) => {
+      const sit = getItvSituation(v.next_itv_date);
+      return [
+        i + 1,
+        v.license_plate ?? "",
+        v.brand,
+        v.model,
+        v.year ?? "",
+        v.vin ?? "",
+        v.location ?? "",
+        (stockStatusLabels as Record<string, string>)[v.status] ?? v.status,
+        v.next_itv_date ? formatDate(v.next_itv_date) : "",
+        sit.label,
+        v.notes ?? "",
+      ]
+        .map(esc)
+        .join(";");
+    });
+    const csv = "\uFEFF" + [headers.map(esc).join(";"), ...rows].join("\r\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `informe-itv-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   function submit(e: React.FormEvent) {
     e.preventDefault();
     setSearched(query);
@@ -71,9 +190,22 @@ export default function ReportsPage() {
     <div className="flex h-full flex-col">
       <PageHeader
         title="Informes"
-        description="Consulta el historial completo de un vehículo por su matrícula."
+        description={
+          tab === "itv"
+            ? "Listado de vehículos pendientes de ITV para entregar al responsable."
+            : "Consulta el historial completo de un vehículo por su matrícula."
+        }
         actions={
-          vehicle ? (
+          tab === "itv" ? (
+            <div className="flex items-center gap-2">
+              <Button variant="outline" size="sm" onClick={downloadItvCsv} disabled={!itvItems.length}>
+                <Download className="mr-1.5 h-4 w-4" /> Descargar CSV
+              </Button>
+              <Button size="sm" onClick={printReport} disabled={!itvItems.length}>
+                <FileText className="mr-1.5 h-4 w-4" /> Imprimir / PDF ({itvItems.length})
+              </Button>
+            </div>
+          ) : vehicle ? (
             <Button variant="outline" size="sm" onClick={printReport}>
               <FileText className="mr-2 h-4 w-4" /> Imprimir / PDF
             </Button>
@@ -82,18 +214,29 @@ export default function ReportsPage() {
       />
 
       <div className="flex-1 overflow-auto p-6">
-        <form onSubmit={submit} className="mb-6 flex max-w-xl items-center gap-2">
-          <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={query}
-              onChange={(e) => setQuery(e.target.value.toUpperCase())}
-              placeholder="Introduce la matrícula (ej. 2354LHB)"
-              className="pl-9 uppercase"
-            />
-          </div>
-          <Button type="submit">Buscar</Button>
-        </form>
+        <Tabs value={tab} onValueChange={onTabChange} className="space-y-6">
+          <TabsList>
+            <TabsTrigger value="vehicle" className="gap-1.5">
+              <Car className="h-4 w-4" /> Por vehículo (matrícula)
+            </TabsTrigger>
+            <TabsTrigger value="itv" className="gap-1.5">
+              <Shield className="h-4 w-4" /> Informe de ITV
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="vehicle" className="space-y-6">
+            <form onSubmit={submit} className="flex max-w-xl items-center gap-2">
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value.toUpperCase())}
+                  placeholder="Introduce la matrícula (ej. 2354LHB)"
+                  className="pl-9 uppercase"
+                />
+              </div>
+              <Button type="submit">Buscar</Button>
+            </form>
 
         {!searched && (
           <div className="rounded-lg border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
@@ -308,9 +451,161 @@ export default function ReportsPage() {
             </Card>
           </div>
         )}
+          </TabsContent>
+
+          <TabsContent value="itv" className="space-y-6">
+            {/* Filters */}
+            <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-4">
+              <div className="relative min-w-[220px] flex-1">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={itvSearch}
+                  onChange={(e) => setItvSearch(e.target.value)}
+                  placeholder="Filtrar por matrícula, modelo, ubicación..."
+                  className="pl-9"
+                />
+              </div>
+
+              <Select value={horizon} onValueChange={(v) => setHorizon(v as typeof horizon)}>
+                <SelectTrigger className="w-[220px]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="30">Vencidas + próximos 30 días</SelectItem>
+                  <SelectItem value="60">Vencidas + próximos 60 días</SelectItem>
+                  <SelectItem value="90">Vencidas + próximos 90 días</SelectItem>
+                  <SelectItem value="expired">Solo ITV vencida</SelectItem>
+                  <SelectItem value="all">Todo el stock</SelectItem>
+                </SelectContent>
+              </Select>
+
+              <div className="flex items-center gap-2">
+                <Checkbox id="itv-missing" checked={includeMissing} onCheckedChange={(c) => setIncludeMissing(Boolean(c))} />
+                <Label htmlFor="itv-missing" className="cursor-pointer text-sm font-normal">
+                  Incluir sin fecha de ITV
+                </Label>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <Checkbox id="itv-sold" checked={excludeSold} onCheckedChange={(c) => setExcludeSold(Boolean(c))} />
+                <Label htmlFor="itv-sold" className="cursor-pointer text-sm font-normal">
+                  Excluir vendidos
+                </Label>
+              </div>
+            </div>
+
+            {/* Summary KPIs */}
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <Card>
+                <CardContent className="p-4">
+                  <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">ITV vencida</div>
+                  <div className="mt-1 text-2xl font-semibold text-destructive">{itvSummary.expired}</div>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="p-4">
+                  <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Caduca en ≤ 7 días</div>
+                  <div className="mt-1 text-2xl font-semibold text-amber-600 dark:text-amber-400">{itvSummary.urgent}</div>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="p-4">
+                  <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Próximas (en plazo)</div>
+                  <div className="mt-1 text-2xl font-semibold">{itvSummary.soon}</div>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="p-4">
+                  <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Sin fecha registrada</div>
+                  <div className="mt-1 text-2xl font-semibold text-muted-foreground">{itvSummary.missing}</div>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* On-screen table */}
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between gap-4 py-4">
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <AlertTriangle className="h-4 w-4 text-warning" />
+                  Vehículos para revisión de ITV ({itvItems.length})
+                </CardTitle>
+                <div className="flex items-center gap-2">
+                  <Button variant="outline" size="sm" onClick={downloadItvCsv} disabled={!itvItems.length}>
+                    <Download className="mr-1.5 h-4 w-4" /> CSV
+                  </Button>
+                  <Button size="sm" onClick={printReport} disabled={!itvItems.length}>
+                    <FileText className="mr-1.5 h-4 w-4" /> Imprimir / PDF
+                  </Button>
+                </div>
+              </CardHeader>
+              <CardContent className="p-0">
+                {itvItems.length === 0 ? (
+                  <div className="p-10 text-center text-sm text-muted-foreground">
+                    No hay vehículos que cumplan este criterio de ITV.
+                  </div>
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="w-10">#</TableHead>
+                        <TableHead>Matrícula</TableHead>
+                        <TableHead>Vehículo</TableHead>
+                        <TableHead>Ubicación</TableHead>
+                        <TableHead>Estado</TableHead>
+                        <TableHead>Fecha ITV</TableHead>
+                        <TableHead>Situación</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {itvItems.map((v, i) => {
+                        const sit = getItvSituation(v.next_itv_date);
+                        const sitTone =
+                          sit.urgency === "expired"
+                            ? "bg-status-red text-status-red-fg"
+                            : sit.urgency === "urgent"
+                              ? "bg-status-amber text-status-amber-fg"
+                              : sit.urgency === "soon"
+                                ? "bg-status-blue text-status-blue-fg"
+                                : "bg-muted text-muted-foreground";
+                        return (
+                          <TableRow key={v.id}>
+                            <TableCell className="text-muted-foreground">{i + 1}</TableCell>
+                            <TableCell className="font-mono font-semibold">{v.license_plate || "—"}</TableCell>
+                            <TableCell>
+                              <div className="font-medium">
+                                {v.brand} {v.model}
+                                {v.year ? <span className="text-muted-foreground"> · {v.year}</span> : null}
+                              </div>
+                              {v.vin && <div className="font-mono text-xs text-muted-foreground">{v.vin}</div>}
+                            </TableCell>
+                            <TableCell>{v.location || "—"}</TableCell>
+                            <TableCell>
+                              <StatusBadge
+                                label={stockStatusLabels[v.status] ?? v.status}
+                                tone={stockStatusTone[v.status] ?? "neutral"}
+                              />
+                            </TableCell>
+                            <TableCell>{v.next_itv_date ? formatDate(v.next_itv_date) : "—"}</TableCell>
+                            <TableCell>
+                              <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${sitTone}`}>
+                                {sit.label}
+                              </span>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
       </div>
 
-      {vehicle && printRoot &&
+      {tab === "vehicle" &&
+        vehicle &&
+        printRoot &&
         createPortal(
           <ReportSheet
             vehicle={vehicle}
@@ -318,6 +613,14 @@ export default function ReportsPage() {
             spareParts={vehicleSpareParts}
             totals={{ workshop: totalWorkshopCost, parts: totalPartsCost, total: totalCost }}
           />,
+          printRoot,
+        )}
+
+      {tab === "itv" &&
+        itvItems.length > 0 &&
+        printRoot &&
+        createPortal(
+          <ItvReportSheet items={itvItems} filterLabel={itvFilterLabel} summary={itvSummary} />,
           printRoot,
         )}
     </div>
