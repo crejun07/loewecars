@@ -35,9 +35,9 @@ function normalizePlate(s: string) {
   return (s || "").replace(/\s|-/g, "").toUpperCase();
 }
 
-export default function ReportsPage() {
+export default function ReportsPage({ forceItv = false }: { forceItv?: boolean }) {
   const { canView } = usePermissions();
-  const canViewVehicleReports = canView("reports");
+  const canViewVehicleReports = !forceItv && canView("reports");
   const [searchParams, setSearchParams] = useSearchParams();
   const [tab, setTab] = useState<"vehicle" | "itv">(
     !canViewVehicleReports || searchParams.get("tab") === "itv" ? "itv" : "vehicle",

@@ -346,7 +346,7 @@ export default function StockPage() {
             <Button size="sm" variant="outline" onClick={() => { if (!items.length) { toast.error("No hay vehículos en el listado"); return; } window.print(); }}>
               <FileDown className="mr-1.5 h-3.5 w-3.5" />Exportar PDF ({items.length})
             </Button>
-            <Button size="sm" variant="outline" onClick={() => navigate("/reports?tab=itv")}>
+            <Button size="sm" variant="outline" onClick={() => navigate("/itv-report")}>
               <Shield className="mr-1.5 h-3.5 w-3.5" />Informe ITV
             </Button>
             <Select value={statusFilter} onValueChange={setStatusFilter}>
