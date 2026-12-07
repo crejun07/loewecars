@@ -2,6 +2,10 @@
 
 > Notas de lo pendiente, acordado con Edinson. Última actualización: 2026-11-16.
 
+## Trabajo actual
+- [ ] Al eliminar una venta, dejar su vehículo vinculado como disponible.
+- [ ] Ocultar fuera de impresión el listado PDF de Stock y eliminar la segunda barra de desplazamiento.
+
 ## Estado actual (hecho)
 - **Despliegue en vivo (HTTPS):** https://crejun07.github.io/loewecars/ — GitHub Pages, auto-deploy en cada push a `main` (GitHub Actions). Base `/loewecars/`.
 - **Backend:** Supabase (proyecto `bfhnhfybdqecsugyastu`).

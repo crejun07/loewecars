@@ -14,6 +14,7 @@ import { QuickStatusToggle } from "@/components/shared/QuickStatusToggle";
 import { useClients, useSales, useStock, useEmployees } from "@/hooks/data/useDealership";
 import { WhatsAppButton, hasValidPhone } from "@/components/shared/WhatsAppButton";
 import { formatCurrency, formatDate, saleStatusLabels, saleStatusOrder, saleStatusTone } from "@/lib/labels";
+import { deleteSaleAndRestoreVehicle } from "@/lib/saleDeletion";
 import { toast } from "sonner";
 
 const empty = { client_id: "", vehicle_id: "", customer_budget: "" as any, sale_status: "new_lead", next_contact_date: "", payment_method: "", notes: "", assigned_to: "" };
@@ -72,10 +73,22 @@ export default function SalesPage() {
     qc.invalidateQueries({ queryKey: ["sales"] });
     await syncStockStatus(payload.vehicle_id, payload.sale_status);
   }
-  async function remove(id: string) {
-    if (!confirm("¿Eliminar?")) return;
-    await supabase.from("sales").delete().eq("id", id);
-    qc.invalidateQueries({ queryKey: ["sales"] });
+  async function remove(sale: any) {
+    if (!confirm("¿Eliminar esta venta? El vehículo vinculado volverá a estar disponible.")) return;
+    try {
+      const { vehicleRestored, stockError } = await deleteSaleAndRestoreVehicle(supabase, sale);
+      if (stockError) {
+        toast.error(`Venta eliminada, pero no se pudo actualizar el vehículo: ${stockError.message}`);
+      } else {
+        toast.success(vehicleRestored ? "Venta eliminada y vehículo disponible" : "Venta eliminada");
+      }
+      qc.invalidateQueries({ queryKey: ["sales"] });
+      qc.invalidateQueries({ queryKey: ["vehicle_stock"] });
+      setOpen(false);
+      setEditing(null);
+    } catch (error: any) {
+      toast.error(`No se pudo eliminar la venta: ${error.message}`);
+    }
   }
   async function quickUpdateStatus(id: string, status: string) {
     const { error } = await supabase.from("sales").update({ sale_status: status as any }).eq("id", id);
@@ -222,7 +235,7 @@ export default function SalesPage() {
         <Field label="Notas" full><Textarea rows={3} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></Field>
         {editing && (
           <div className="col-span-2 flex justify-end">
-            <Button type="button" variant="ghost" size="sm" onClick={() => remove(editing.id)} className="text-destructive"><Trash2 className="mr-1 h-3.5 w-3.5" />Eliminar</Button>
+            <Button type="button" variant="ghost" size="sm" onClick={() => remove(editing)} className="text-destructive"><Trash2 className="mr-1 h-3.5 w-3.5" />Eliminar</Button>
           </div>
         )}
       </RecordDialog>
