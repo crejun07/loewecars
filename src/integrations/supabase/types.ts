@@ -858,6 +858,7 @@ export type Database = {
           created_at: string
           delivery_date: string | null
           id: string
+          is_warranty: boolean
           managed_by: string | null
           notes: string | null
           order_date: string | null
@@ -871,6 +872,9 @@ export type Database = {
           supplier: string | null
           updated_at: string
           vehicle_id: string | null
+          warranty_brand: string | null
+          warranty_license_plate: string | null
+          warranty_model: string | null
           workshop_id: string | null
         }
         ComputedFields: never
@@ -880,6 +884,7 @@ export type Database = {
           created_at?: string
           delivery_date?: string | null
           id?: string
+          is_warranty?: boolean
           managed_by?: string | null
           notes?: string | null
           order_date?: string | null
@@ -893,6 +898,9 @@ export type Database = {
           supplier?: string | null
           updated_at?: string
           vehicle_id?: string | null
+          warranty_brand?: string | null
+          warranty_license_plate?: string | null
+          warranty_model?: string | null
           workshop_id?: string | null
         }
         Update: {
@@ -901,6 +909,7 @@ export type Database = {
           created_at?: string
           delivery_date?: string | null
           id?: string
+          is_warranty?: boolean
           managed_by?: string | null
           notes?: string | null
           order_date?: string | null
@@ -914,6 +923,9 @@ export type Database = {
           supplier?: string | null
           updated_at?: string
           vehicle_id?: string | null
+          warranty_brand?: string | null
+          warranty_license_plate?: string | null
+          warranty_model?: string | null
           workshop_id?: string | null
         }
         Relationships: [

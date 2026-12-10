@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Field, RecordDialog } from "@/components/shared/RecordDialog";
 import { KanbanBoard } from "@/components/shared/KanbanBoard";
 import { SearchableSelect } from "@/components/shared/SearchableSelect";
@@ -24,6 +25,7 @@ import {
   sparePartStatusTone,
   type StatusTone,
 } from "@/lib/labels";
+import { warrantyVehicleComplete } from "@/lib/sparePartWarranty";
 import { toast } from "sonner";
 
 const empty = {
@@ -42,6 +44,10 @@ const empty = {
   payment_status: "pending",
   part_purpose: "",
   cancellation_reason: "",
+  is_warranty: false,
+  warranty_brand: "",
+  warranty_model: "",
+  warranty_license_plate: "",
 };
 
 const partPurposeLabels: Record<string, string> = {
@@ -84,7 +90,10 @@ export default function SparePartsPage() {
       (p.part_reference ?? "").toLowerCase().includes(q) ||
       (p.vehicle?.license_plate ?? "").toLowerCase().includes(q) ||
       (p.vehicle?.brand ?? "").toLowerCase().includes(q) ||
-      (p.vehicle?.model ?? "").toLowerCase().includes(q)
+      (p.vehicle?.model ?? "").toLowerCase().includes(q) ||
+      (p.warranty_license_plate ?? "").toLowerCase().includes(q) ||
+      (p.warranty_brand ?? "").toLowerCase().includes(q) ||
+      (p.warranty_model ?? "").toLowerCase().includes(q)
     );
   });
   const sortedParts = [...filteredParts].sort((a: any, b: any) => {
@@ -128,6 +137,10 @@ export default function SparePartsPage() {
       payment_status: p.payment_status ?? "pending",
       part_purpose: p.part_purpose ?? "",
       cancellation_reason: p.cancellation_reason ?? "",
+      is_warranty: Boolean(p.is_warranty || p.part_purpose === "warranty"),
+      warranty_brand: p.warranty_brand ?? "",
+      warranty_model: p.warranty_model ?? "",
+      warranty_license_plate: p.warranty_license_plate ?? "",
     });
     setOpen(true);
   }
@@ -135,7 +148,11 @@ export default function SparePartsPage() {
     const needsReason = form.status === "cancelled" || form.status === "return";
     if (needsReason && !form.cancellation_reason?.trim()) {
       toast.error("Indica el motivo de cancelación/devolución");
-      return;
+      throw new Error("missing_cancellation_reason");
+    }
+    if (!warrantyVehicleComplete(form)) {
+      toast.error("Completa la marca, el modelo y la matrícula del coche de garantía");
+      throw new Error("missing_warranty_vehicle");
     }
     const payload = {
       ...form,
@@ -150,8 +167,12 @@ export default function SparePartsPage() {
       cost: form.cost === "" ? 0 : Number(form.cost),
       payment_method: form.payment_method || null,
       payment_status: form.payment_status || "pending",
-      part_purpose: form.part_purpose || null,
+      part_purpose: form.is_warranty ? "warranty" : form.part_purpose || null,
       cancellation_reason: needsReason ? form.cancellation_reason : null,
+      is_warranty: Boolean(form.is_warranty),
+      warranty_brand: form.is_warranty ? form.warranty_brand.trim() : null,
+      warranty_model: form.is_warranty ? form.warranty_model.trim() : null,
+      warranty_license_plate: form.is_warranty ? form.warranty_license_plate.trim().toUpperCase() : null,
     };
     const { error } = editing
       ? await supabase.from("spare_parts").update(payload).eq("id", editing.id)
@@ -180,6 +201,11 @@ export default function SparePartsPage() {
   }));
 
   function vehicleLabel(p: any) {
+    if (p.is_warranty || p.part_purpose === "warranty") {
+      const vehicle = [p.warranty_brand, p.warranty_model].filter(Boolean).join(" ");
+      const details = `${vehicle}${p.warranty_license_plate ? `${vehicle ? " — " : ""}${p.warranty_license_plate}` : ""}`;
+      return `Garantía${details ? ` · ${details}` : ""}`;
+    }
     if (!p.vehicle) return "Sin asignar";
     return `${p.vehicle.brand} ${p.vehicle.model}${p.vehicle.license_plate ? ` — ${p.vehicle.license_plate}` : ""}`;
   }
@@ -368,7 +394,53 @@ export default function SparePartsPage() {
         title={editing ? "Editar recambio" : "Nuevo recambio"}
         onSubmit={save}
       >
-        <Field label="Vehículo" full>
+        <Field label="Tipo de vehículo" full>
+          <div className="flex items-start gap-3 rounded-md border border-border bg-muted/30 p-3">
+            <Checkbox
+              id="warranty-vehicle"
+              aria-label="Coche de garantía"
+              checked={form.is_warranty}
+              onCheckedChange={(checked) => setForm({
+                ...form,
+                is_warranty: checked === true,
+                part_purpose: checked === true ? "warranty" : form.part_purpose === "warranty" ? "" : form.part_purpose,
+              })}
+            />
+            <div className="text-sm">
+              <span className="block font-medium">Es un coche de garantía</span>
+              <span className="block text-xs text-muted-foreground">Al marcarlo, indica los datos del vehículo.</span>
+            </div>
+          </div>
+        </Field>
+        {form.is_warranty && (
+          <>
+            <Field label="Marca del coche de garantía">
+              <Input
+                required
+                value={form.warranty_brand}
+                onChange={(e) => setForm({ ...form, warranty_brand: e.target.value })}
+                placeholder="Ej. Seat"
+              />
+            </Field>
+            <Field label="Modelo del coche de garantía">
+              <Input
+                required
+                value={form.warranty_model}
+                onChange={(e) => setForm({ ...form, warranty_model: e.target.value })}
+                placeholder="Ej. León"
+              />
+            </Field>
+            <Field label="Matrícula del coche de garantía" full>
+              <Input
+                required
+                value={form.warranty_license_plate}
+                onChange={(e) => setForm({ ...form, warranty_license_plate: e.target.value.toUpperCase() })}
+                placeholder="Ej. 1234 ABC"
+              />
+            </Field>
+          </>
+        )}
+        <Field label="Vehículo de Stock (opcional)" full>
           <SearchableSelect
             value={form.vehicle_id}
             onChange={(v) => setForm({ ...form, vehicle_id: v })}
@@ -449,7 +521,10 @@ export default function SparePartsPage() {
         <Field label="Destino del recambio">
           <Select
             value={form.part_purpose || "none"}
-            onValueChange={(v) => setForm({ ...form, part_purpose: v === "none" ? "" : v })}
+            onValueChange={(v) => {
+              const purpose = v === "none" ? "" : v;
+              setForm({ ...form, part_purpose: purpose, is_warranty: purpose === "warranty" });
+            }}
           >
             <SelectTrigger><SelectValue placeholder="Selecciona" /></SelectTrigger>
             <SelectContent>

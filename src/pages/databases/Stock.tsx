@@ -25,6 +25,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { toast } from "sonner";
 import { Checkbox } from "@/components/ui/checkbox";
 import { VehicleDocuments } from "@/components/shared/VehicleDocuments";
+import { DuplicatePlateHint } from "@/components/shared/DuplicatePlateHint";
+import { duplicatePlateMessage, findDuplicatePlate } from "@/lib/licensePlate";
 
 const emptyForm = {
   brand: "", model: "", license_plate: "", vin: "", horsepower: "", first_registration_date: "", insured: false, mileage: "" as any, fuel_type: "gasoline", transmission: "manual",
@@ -203,16 +205,10 @@ export default function StockPage() {
   }
   async function save() {
     const plate = (form.license_plate || "").trim().toUpperCase();
-    if (plate) {
-      const { data: dup } = await supabase
-        .from("vehicle_stock")
-        .select("id, brand, model")
-        .ilike("license_plate", plate)
-        .maybeSingle();
-      if (dup && (!editing || dup.id !== editing.id)) {
-        toast.error(`Ya existe un vehículo con esa matrícula: ${dup.brand} ${dup.model}`);
-        throw new Error("duplicate_plate");
-      }
+    const duplicate = findDuplicatePlate(stock as any[], plate, editing?.id);
+    if (duplicate) {
+      toast.error(duplicatePlateMessage(duplicate, "Stock"));
+      throw new Error("duplicate_plate");
     }
     const payload = {
       ...form,
@@ -672,7 +668,21 @@ export default function StockPage() {
       <RecordDialog open={open} onOpenChange={setOpen} trigger={null as any} title={editing ? "Editar vehículo" : "Añadir vehículo"} onSubmit={save}>
         <Field label="Marca"><Input required value={form.brand} onChange={(e) => setForm({ ...form, brand: e.target.value })} /></Field>
         <Field label="Modelo"><Input required value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })} /></Field>
-        <Field label="Matrícula" full><Input value={form.license_plate} onChange={(e) => setForm({ ...form, license_plate: e.target.value.toUpperCase() })} placeholder="2354LHB" maxLength={10} /></Field>
+        <Field label="Matrícula" full>
+          <Input
+            value={form.license_plate}
+            onChange={(e) => setForm({ ...form, license_plate: e.target.value.toUpperCase() })}
+            placeholder="2354LHB"
+            maxLength={10}
+            aria-invalid={Boolean(findDuplicatePlate(stock as any[], form.license_plate || "", editing?.id))}
+          />
+          <DuplicatePlateHint
+            plate={form.license_plate || ""}
+            records={stock as any[]}
+            excludeId={editing?.id}
+            section="Stock"
+          />
+        </Field>
         <Field label="Bastidor" full><Input aria-label="Bastidor" value={form.vin} maxLength={17} onChange={(e) => setForm({ ...form, vin: e.target.value.toUpperCase() })} /></Field>
         <Field label="Fecha de matriculación"><Input aria-label="Fecha de matriculación" type="date" value={form.first_registration_date} onChange={(e) => setForm({ ...form, first_registration_date: e.target.value })} /></Field>
         <Field label="Potencia (CV)"><Input aria-label="Potencia (CV)" type="number" min="0" step="1" value={form.horsepower} onChange={(e) => setForm({ ...form, horsepower: e.target.value })} /></Field>

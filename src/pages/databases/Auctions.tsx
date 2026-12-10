@@ -11,6 +11,8 @@ import { Field, RecordDialog } from "@/components/shared/RecordDialog";
 import { useAuctions } from "@/hooks/data/useDealership";
 import { formatCurrency, formatDate, fuelTypeLabels, transmissionLabels } from "@/lib/labels";
 import { cn } from "@/lib/utils";
+import { DuplicatePlateHint } from "@/components/shared/DuplicatePlateHint";
+import { duplicatePlateMessage, findDuplicatePlate } from "@/lib/licensePlate";
 import { toast } from "sonner";
 
 const emptyForm = {
@@ -73,6 +75,11 @@ export default function AuctionsPage() {
   }
 
   async function save() {
+    const duplicate = findDuplicatePlate(auctions as any[], form.license_plate || "", editing?.id);
+    if (duplicate) {
+      toast.error(duplicatePlateMessage(duplicate, "Subastas"));
+      throw new Error("duplicate_plate");
+    }
     const payload: any = {
       ...form,
       license_plate: (form.license_plate || "").trim().toUpperCase() || null,
@@ -181,7 +188,7 @@ export default function AuctionsPage() {
                         className={cn(
                           "flex items-center gap-1.5 rounded-md border px-2 py-1.5 text-xs font-medium transition-colors",
                           active
-                            ? "border-status-green/50 bg-status-green/15 text-status-green"
+                            ? "border-status-green-fg/40 bg-status-green text-status-green-fg"
                             : "border-border bg-muted/40 text-muted-foreground hover:bg-muted",
                         )}
                       >
@@ -198,7 +205,7 @@ export default function AuctionsPage() {
                   <div className="mt-2 text-xs text-muted-foreground">
                     Retirado {a.picked_up_date ? `el ${formatDate(a.picked_up_date)}` : ""} {a.picked_up_by ? `· lo trajo ${a.picked_up_by}` : "· sin indicar quién lo trajo"}
                     {a.stock_request_status === "pending" && <span className="ml-1 text-status-amber">· solicitud enviada a stock</span>}
-                    {a.stock_request_status === "accepted" && <span className="ml-1 text-status-green">· dado de alta en stock</span>}
+                    {a.stock_request_status === "accepted" && <span className="ml-1 text-status-green-fg">· dado de alta en stock</span>}
                   </div>
                 )}
               </div>
@@ -216,7 +223,19 @@ export default function AuctionsPage() {
       >
         <Field label="Marca"><Input value={form.brand} onChange={(e) => setForm({ ...form, brand: e.target.value })} required /></Field>
         <Field label="Modelo"><Input value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })} required /></Field>
-        <Field label="Matrícula"><Input value={form.license_plate} onChange={(e) => setForm({ ...form, license_plate: e.target.value })} /></Field>
+        <Field label="Matrícula" full>
+          <Input
+            value={form.license_plate}
+            onChange={(e) => setForm({ ...form, license_plate: e.target.value.toUpperCase() })}
+            aria-invalid={Boolean(findDuplicatePlate(auctions as any[], form.license_plate || "", editing?.id))}
+          />
+          <DuplicatePlateHint
+            plate={form.license_plate || ""}
+            records={auctions as any[]}
+            excludeId={editing?.id}
+            section="Subastas"
+          />
+        </Field>
         <Field label="Año"><Input type="number" value={form.year} onChange={(e) => setForm({ ...form, year: e.target.value })} /></Field>
         <Field label="Kilómetros"><Input type="number" value={form.mileage} onChange={(e) => setForm({ ...form, mileage: e.target.value })} /></Field>
         <Field label="Combustible">
@@ -244,11 +263,15 @@ export default function AuctionsPage() {
                 key={s.key}
                 type="button"
                 onClick={() => setForm({ ...form, [s.key]: !form[s.key] })}
+                aria-pressed={!!form[s.key]}
                 className={cn(
-                  "rounded-md border px-2 py-1.5 text-xs font-medium",
-                  form[s.key] ? "border-status-green/50 bg-status-green/15 text-status-green" : "border-border bg-muted/40 text-muted-foreground",
+                  "flex items-center gap-1.5 rounded-md border px-2 py-1.5 text-left text-xs font-medium",
+                  form[s.key] ? "border-status-green-fg/40 bg-status-green text-status-green-fg" : "border-border bg-muted/40 text-muted-foreground",
                 )}
               >
+                <span className={cn("flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border", form[s.key] ? "border-status-green-fg" : "border-muted-foreground/40")}>
+                  {form[s.key] && <Check className="h-2.5 w-2.5" />}
+                </span>
                 {s.label}
               </button>
             ))}
