@@ -3,9 +3,9 @@
 > Notas de lo pendiente, acordado con Edinson. Última actualización: 2026-11-16.
 
 ## Trabajo actual
-- [ ] Recambios: opción de coche de garantía con marca, modelo y matrícula.
-- [ ] Subastas: hacer visibles los estados del proceso cuando están activos.
-- [ ] Stock y Subastas: aviso inmediato bajo Matrícula si ya existe, ignorando espacios, guiones y mayúsculas.
+- [x] Recambios: opción de coche de garantía con marca, modelo y matrícula.
+- [x] Subastas: hacer visibles los estados del proceso cuando están activos.
+- [x] Stock y Subastas: aviso inmediato bajo Matrícula si ya existe, ignorando espacios, guiones y mayúsculas.
 
 ## Estado actual (hecho)
 - **Despliegue en vivo (HTTPS):** https://crejun07.github.io/loewecars/ — GitHub Pages, auto-deploy en cada push a `main` (GitHub Actions). Base `/loewecars/`.

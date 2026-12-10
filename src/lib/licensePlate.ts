@@ -22,6 +22,6 @@ export function findDuplicatePlate<T extends PlateRecord>(
 }
 
 export function duplicatePlateMessage(duplicate: PlateRecord, section: "Stock" | "Subastas"): string {
-  const vehicle = [duplicate.brand, duplicate.model].filter(Boolean).join(" ");
+  const vehicle = [duplicate.brand, duplicate.model].filter(Boolean).join(" ").trim();
   return `Esta matrícula ya está registrada en ${section}${vehicle ? `: ${vehicle}` : ""}.`;
 }
