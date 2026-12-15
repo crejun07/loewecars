@@ -6,6 +6,7 @@
 - [x] Recambios: opción de coche de garantía con marca, modelo y matrícula.
 - [x] Subastas: hacer visibles los estados del proceso cuando están activos.
 - [x] Stock y Subastas: aviso inmediato bajo Matrícula si ya existe, ignorando espacios, guiones y mayúsculas.
+- [x] Ventas: buscador por matrícula o marca/modelo al elegir el vehículo de interés.
 
 ## Estado actual (hecho)
 - **Despliegue en vivo (HTTPS):** https://crejun07.github.io/loewecars/ — GitHub Pages, auto-deploy en cada push a `main` (GitHub Actions). Base `/loewecars/`.

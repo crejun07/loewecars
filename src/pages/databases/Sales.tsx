@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Plus, LayoutGrid, Calendar as CalendarIcon, Pencil, Trash2 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -15,6 +15,8 @@ import { useClients, useSales, useStock, useEmployees } from "@/hooks/data/useDe
 import { WhatsAppButton, hasValidPhone } from "@/components/shared/WhatsAppButton";
 import { formatCurrency, formatDate, saleStatusLabels, saleStatusOrder, saleStatusTone } from "@/lib/labels";
 import { deleteSaleAndRestoreVehicle } from "@/lib/saleDeletion";
+import { SearchableSelect } from "@/components/shared/SearchableSelect";
+import { buildVehicleOptions, vehicleSearchFilter } from "@/lib/vehicleOptions";
 import { toast } from "sonner";
 
 const empty = { client_id: "", vehicle_id: "", customer_budget: "" as any, sale_status: "new_lead", next_contact_date: "", payment_method: "", notes: "", assigned_to: "" };
@@ -29,6 +31,8 @@ export default function SalesPage() {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<any | null>(null);
   const [form, setForm] = useState<any>(empty);
+
+  const vehicleOptions = useMemo(() => buildVehicleOptions(stock as any[]), [stock]);
 
   // Keep stock status in sync when a sale is marked as sold/reserved.
   async function syncStockStatus(vehicleId: string | null | undefined, saleStatus: string) {
@@ -200,16 +204,15 @@ export default function SalesPage() {
           </Select>
         </Field>
         <Field label="Vehículo de interés" full>
-          <Select value={form.vehicle_id || "none"} onValueChange={(v) => setForm({ ...form, vehicle_id: v === "none" ? "" : v })}>
-            <SelectTrigger><SelectValue placeholder="Selecciona vehículo" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="none">— Ninguno —</SelectItem>
-              {stock.map((v: any) => {
-                const meta = [v.year, v.license_plate].filter(Boolean).join(" - ");
-                return <SelectItem key={v.id} value={v.id}>{v.brand} {v.model}{meta ? ` (${meta})` : ""}</SelectItem>;
-              })}
-            </SelectContent>
-          </Select>
+          <SearchableSelect
+            value={form.vehicle_id}
+            onChange={(v) => setForm({ ...form, vehicle_id: v })}
+            options={vehicleOptions}
+            placeholder="Selecciona vehículo"
+            searchPlaceholder="Busca por matrícula, marca o modelo…"
+            emptyText="Ningún coche coincide con la búsqueda"
+            filter={vehicleSearchFilter}
+          />
         </Field>
         <Field label="Presupuesto (€)"><Input type="number" value={form.customer_budget} onChange={(e) => setForm({ ...form, customer_budget: e.target.value })} /></Field>
         <Field label="Estado">

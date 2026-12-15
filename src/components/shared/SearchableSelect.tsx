@@ -20,6 +20,8 @@ interface Props {
   emptyText?: string;
   allowEmpty?: boolean;
   emptyLabel?: string;
+  /** Optional custom matcher passed to cmdk. Return 0 to hide an item. */
+  filter?: (value: string, search: string) => number;
 }
 
 export function SearchableSelect({
@@ -31,6 +33,7 @@ export function SearchableSelect({
   emptyText = "Sin resultados",
   allowEmpty = true,
   emptyLabel = "— Ninguno —",
+  filter,
 }: Props) {
   const [open, setOpen] = useState(false);
   const selected = options.find((o) => o.value === value);
@@ -52,7 +55,7 @@ export function SearchableSelect({
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
-        <Command>
+        <Command filter={filter}>
           <CommandInput placeholder={searchPlaceholder} />
           <CommandList>
             <CommandEmpty>{emptyText}</CommandEmpty>
