@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Plus, LayoutGrid, Calendar as CalendarIcon, Pencil, Trash2 } from "lucide-react";
+import { Plus, LayoutGrid, Calendar as CalendarIcon, Trash2 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader } from "@/components/shared/PageHeader";
@@ -108,29 +108,31 @@ export default function SalesPage() {
     .sort((a: any, b: any) => a.next_contact_date.localeCompare(b.next_contact_date));
 
   return (
-    <div>
+    <div className="min-w-0">
       <PageHeader
         title="Ventas"
         description="Pipeline de compradores"
         actions={
           <>
             <div className="flex rounded-md border border-border">
-              <Button size="sm" variant={view === "kanban" ? "secondary" : "ghost"} className="rounded-r-none" onClick={() => setView("kanban")}><LayoutGrid className="h-3.5 w-3.5" /></Button>
-              <Button size="sm" variant={view === "calendar" ? "secondary" : "ghost"} className="rounded-l-none" onClick={() => setView("calendar")}><CalendarIcon className="h-3.5 w-3.5" /></Button>
+              <Button size="sm" aria-label="Vista por estados" title="Vista por estados" variant={view === "kanban" ? "secondary" : "ghost"} className="rounded-r-none" onClick={() => setView("kanban")}><LayoutGrid className="h-3.5 w-3.5" /></Button>
+              <Button size="sm" aria-label="Vista de seguimientos" title="Vista de seguimientos" variant={view === "calendar" ? "secondary" : "ghost"} className="rounded-l-none" onClick={() => setView("calendar")}><CalendarIcon className="h-3.5 w-3.5" /></Button>
             </div>
             <Button size="sm" onClick={openNew}><Plus className="mr-1 h-4 w-4" />Nueva venta</Button>
           </>
         }
       />
-      <div className="p-6">
+      <div className="min-w-0 p-4 sm:p-6">
         {view === "kanban" ? (
           <KanbanBoard
+            layout="wrap"
             columns={saleStatusOrder.map((s) => ({ id: s, title: saleStatusLabels[s], count: sales.filter((x: any) => x.sale_status === s).length }))}
             renderCards={(col) =>
               sales.filter((s: any) => s.sale_status === col).map((s: any) => (
-                <div key={s.id} className="group relative">
-                <button onClick={() => openEdit(s)} className="w-full rounded-md border border-border bg-card p-3 text-left hover:border-foreground/20">
-                  <div className="text-sm font-medium">{s.vehicle ? `${s.vehicle.brand} ${s.vehicle.model}` : "Vehículo sin asignar"}</div>
+                <div key={s.id} className="group relative min-w-0 rounded-md border border-border bg-card hover:border-foreground/20">
+                <button onClick={() => openEdit(s)} className="w-full break-words p-3 text-left" aria-label={`Editar venta de ${s.client?.full_name ?? "cliente sin asignar"}`}>
+                  <div className="pr-6 text-sm font-medium">{s.vehicle ? `${s.vehicle.brand} ${s.vehicle.model}` : "Vehículo sin asignar"}</div>
+                  {s.vehicle?.license_plate && <div className="mt-0.5 text-xs font-medium text-muted-foreground">{s.vehicle.license_plate}</div>}
                   <div className="text-xs text-muted-foreground">{s.client?.full_name ?? "—"}</div>
                   {s.assigned_to && <div className="mt-1 text-[11px] text-muted-foreground">Asignado: {s.assigned_to}</div>}
                   <div className="mt-2 flex items-center justify-between text-xs">
@@ -138,7 +140,8 @@ export default function SalesPage() {
                     <span className="font-medium">{formatCurrency(s.customer_budget)}</span>
                   </div>
                   {s.next_contact_date && <div className="mt-1 text-[11px] text-muted-foreground">Próximo: {formatDate(s.next_contact_date)}</div>}
-                  <div className="mt-2">
+                </button>
+                  <div className="px-3 pb-3">
                     <QuickStatusToggle
                       status={s.sale_status}
                       order={saleStatusOrder}
@@ -147,10 +150,9 @@ export default function SalesPage() {
                       onChange={(next) => quickUpdateStatus(s.id, next)}
                     />
                   </div>
-                </button>
                 {hasValidPhone(s.client?.phone) && (
                   <span
-                    className="absolute right-1.5 top-1.5 opacity-0 transition group-hover:opacity-100"
+                    className="absolute right-1.5 top-1.5"
                     onClick={(e) => e.stopPropagation()}
                   >
                     <WhatsAppButton
@@ -162,7 +164,9 @@ export default function SalesPage() {
                   </span>
                 )}
                 </div>
-              ))
+              )).concat(sales.some((s: any) => s.sale_status === col) ? [] : [
+                <div key={`empty-${col}`} className="py-3 text-center text-xs text-muted-foreground">Sin ventas en este estado</div>
+              ])
             }
           />
         ) : (

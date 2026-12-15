@@ -7,6 +7,7 @@
 - [x] Subastas: hacer visibles los estados del proceso cuando están activos.
 - [x] Stock y Subastas: aviso inmediato bajo Matrícula si ya existe, ignorando espacios, guiones y mayúsculas.
 - [x] Ventas: buscador por matrícula o marca/modelo al elegir el vehículo de interés.
+- [x] Ventas: estados adaptados al ancho sin desplazamiento lateral; comprobado en 768, 1280 y 1703 px y al abrir Editar venta.
 
 ## Estado actual (hecho)
 - **Despliegue en vivo (HTTPS):** https://crejun07.github.io/loewecars/ — GitHub Pages, auto-deploy en cada push a `main` (GitHub Actions). Base `/loewecars/`.
