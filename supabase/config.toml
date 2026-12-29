@@ -1,4 +1,4 @@
-project_id = "bfhnhfybdqecsugyastu"
+project_id = "ghrhyqrommrvkumffyti"
 
 [functions.resolve-username]
 verify_jwt = false
